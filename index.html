@@ -189,9 +189,13 @@ function askAgain(b){b.style.width=b.offsetWidth+'px';b.style.height=b.offsetHei
 function show(...a){showPanel(...a);trustPaint();folkColumn()}
 /* 동료 버튼은 한 줄에 한 명씩 세로로 정렬한다 */
 function folkColumn(){for(const b of $('panel').querySelectorAll('button'))if((S.folk||[]).some(f=>b.textContent.includes(PEOPLE[f.p][0]))){b.style.display='block';b.style.flex='0 0 100%';b.style.width='100%';b.style.textAlign='left';b.dataset.col=1}}
-function showPanel(html,btns){const p=$('panel');p.innerHTML=html+'<div></div>';p.style.display=html||btns.length?'':'none';aim=false;let armed=null;
+/* 건너뛰기는 장면이 시작되고 SKIP_AT초 뒤에 나타난다. 자리는 미리 비워 둬서 화면이 밀리지 않는다 */
+const SKIP_AT=3,skipReady=()=>(isAnim()?arrT:home?home.t:0)>=SKIP_AT;
+function skipFx(){const b=$('skip');if(b&&b.style.visibility&&skipReady())b.style.visibility=$('panel').style.visibility=''}
+function showPanel(html,btns){const p=$('panel');p.style.visibility='';p.innerHTML=html+'<div></div>';p.style.display=html||btns.length?'':'none';aim=false;let armed=null;
  const disarm=()=>{if(armed){armed.textContent=armed.dataset.t;armed.style.background=armed.style.borderColor=armed.style.height=armed.style.whiteSpace=armed.style.overflow='';armed.style.width=armed.dataset.col?'100%':'';armed=null}aim=false};
  for(const[t,f,off,pre,now]of btns){const b=document.createElement('button');b.textContent=b.dataset.t=t;b.disabled=!!off;
+  if(f===skipHome||f===skipAnim){b.id='skip';if(!skipReady()){b.style.visibility='hidden';if(!html)p.style.visibility='hidden'}}
   b.onclick=now||f===skipHome||f===skipAnim?f:()=>{if(armed===b)return f();disarm();armed=b;askAgain(b);b.style.background='#8a5a1d';b.style.borderColor='#ffd36b';if(pre)pre()};p.lastChild.append(b)}stat();nav()}
 function go(ph){S.phase=ph;focus=-1;render()}
 const bestKey=()=>S.endless?'lasttrain-best':'lasttrain-best-story';
@@ -1067,7 +1071,7 @@ function draw(t,dt){const w=cv.clientWidth,h=cv.clientHeight,pr=R.getPixelRatio(
  if(flameT>0){flameT-=dt;if(gun()=='shotgun'&&S.phase=='fight')flameSpray(Math.ceil(dt*240))}
  for(const f of[...fx]){f.t-=dt;if(f.glow){const u=Math.max(0,f.t/f.life);f.m.material.opacity=f.o*u;if(f.gr)f.m.scale.multiplyScalar(1+f.gr*dt);if(f.thin){f.m.scale.x=f.m.scale.z=f.thin*(.15+.85*u*u);beamPlace(f)}}if(f.vx!=null){f.vy-=(f.g??7)*dt;if(f.spin){f.m.rotation.x+=f.spin*dt;f.m.rotation.y+=f.spin*.6*dt}f.m.position.x+=f.vx*dt;f.m.position.y+=f.vy*dt;f.m.position.z+=f.vz*dt}if(f.grow){f.m.scale.multiplyScalar(1+dt*2);f.m.position.z+=dt*.15;f.m.position.y+=dt*.05;f.m.material.opacity=f.o*Math.max(0,f.t/1.2)}
   if(f.t<=0){scene.remove(f.m);if(f.own){f.m.geometry.dispose();f.m.material.dispose()}if(f.glow)f.m.material.dispose();fx.splice(fx.indexOf(f),1)}}
- horrorFx(t,dt);scrollTrack(dt,S.phase=='fight'&&!(S.brk&&S.brk.on)?7:S.phase=='depart'?0:0);buildWindows();updStation();winLabel();crash(t,dt);cine(t,dt);meetFx(t,dt);motionFx(t,dt);skyFx(dt);stationFx(t,dt);if(!warmed&&S.phase=='intro')warmUp();radar(t);recoilRender()}
+ horrorFx(t,dt);scrollTrack(dt,S.phase=='fight'&&!(S.brk&&S.brk.on)?7:S.phase=='depart'?0:0);buildWindows();updStation();winLabel();crash(t,dt);cine(t,dt);meetFx(t,dt);motionFx(t,dt);skyFx(dt);stationFx(t,dt);skipFx();if(!warmed&&S.phase=='intro')warmUp();radar(t);recoilRender()}
 let over,overKey=null;
 function buildOver(){over=document.createElement('div');over.style.cssText='position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;background:#000';$('wrap').append(over)}
 function showOver(a){if(a<=0){over.style.display='none';overKey=null;return}over.style.display='flex';over.style.background=`rgba(0,0,0,${Math.min(1,a)})`;over.style.pointerEvents=a>=1?'auto':'none';
@@ -1204,7 +1208,7 @@ function cine(t,dt){const on=S.phase=='intro'&&home;shelter.visible=!!on;snow.vi
  snow.visible=dist>30;scene.fog.near=12;scene.fog.far=60;eye.style.opacity=Math.min(1,dark);
  if(home.mode=='wake'&&T>=WAKE&&home.titled){home={mode:'menu',t:0,cue:0};render()}
  else if(go&&T>=GO){home=null;eyeA=1;shelter.visible=false;firstArrive()}}
-cv.addEventListener('pointerup',()=>{if(S.phase=='intro'&&home&&home.mode!='menu'&&home.t>.3)skipHome()});
+cv.addEventListener('pointerup',()=>{if(S.phase=='intro'&&home&&home.mode!='menu'&&skipReady())skipHome()});
 /* 게임 오버: 급제동 → 좀비 떼 → 탈선 → 열차 안 침투 */
 let crashT=0,crashStep=0,wreck,horde,sparkT=0;
 const T_OUT=1.8,T_FALL=3.6,T_IN=5.6,T_BLACK=9.6,T_END=11;

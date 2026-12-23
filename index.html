@@ -1241,10 +1241,27 @@ function moveHorde(t,T){const dir=crashDir(),mid=room*LEN,z0=mid-dir*1.7,c=x=>Ma
   if(hit){/* 넘어진 나를 둘러싸고 내려다본다 */const h=c((T-T_HIT)/.45);const ring=[[0,1.62],[-.62,1.75],[.62,1.75],[-1.05,1.5],[1.05,1.5],[-.3,2.3],[.35,2.3],[-.95,2.4],[.95,2.4]][a.i];x+=(ring[0]-x)*h;far=(lead?.88:far)+(ring[1]-(lead?.88:far))*h;y=-.05+(lead?.28*(1-h):0)+Math.sin(t/95+a.ph)*.05;lean=.42+Math.sin(t/140+a.ph)*.09+.16*c((T-T_HIT-.5)/1);yaw+=dir*Math.atan2(x,far)*.8;m.children[0].rotation.x=m.children[1].rotation.x=0}
   m.position.set(x,y,z0+dir*far-(hit?dir*.45*c((T-T_HIT)/.3):0));m.rotation.set(lean,yaw,Math.sin(g*.5)*.13);
   const am=hit?.6:.35;claw(l,t/(hit?70:85)+a.ph,am,hit?.18:.08);claw(r,t/(hit?64:78)+a.ph+2,am,hit?.18:.08);a.jaw.scale.y=lead?.4+.8*c((T-T_LEAP+.4)/.4):.6+.4*Math.sin(t/100+a.ph)}}
+/* 플레이어의 두 팔: 카메라에 붙어 있고, 손바닥을 펴서 좀비를 막는다 */
+let guard;
+function buildGuard(){guard=new THREE.Group();cam.add(guard);const COAT=0x4a5568,CUFF=0x2f3745,SKIN=0xc99b7a;
+ for(const sd of[-1,1]){const fore=new THREE.Group(),palm=new THREE.Group();guard.add(fore,palm);
+  box(fore,.115,.115,1,COAT,0,0,.5).name='arm';box(fore,.135,.135,.06,CUFF,0,0,.05);box(fore,.075,.07,.08,SKIN,0,0,0);
+  box(palm,.105,.11,.036,SKIN,0,.055,0);
+  /* 손가락은 두 마디씩, 끝이 살짝 굽는다 */
+  for(let k=0;k<4;k++){const f=new THREE.Group();f.position.set((k-1.5)*.027,.108,0);f.rotation.z=-(k-1.5)*.13;const L=[.05,.058,.056,.044][sd>0?k:3-k];box(f,.022,L,.026,SKIN,0,L/2,0);const tip=new THREE.Group();tip.position.y=L;tip.rotation.x=-.35;box(tip,.02,L*.8,.024,0xbd8f76,0,L*.4,0);f.add(tip);palm.add(f)}
+  const th=new THREE.Group();th.position.set(-sd*.05,.035,0);th.rotation.z=sd*.95;box(th,.026,.075,.028,SKIN,0,.035,0);palm.add(th)}}
+function moveGuard(t,T){if(!guard)buildGuard();const c=x=>Math.min(1,Math.max(0,x)),e=x=>{x=c(x);return x*x*(3-2*x)},pop=x=>1-(1-c(x))**3,calm=still()?.3:1;
+ /* up: 팔을 든 정도, push: 앞으로 뻗은 정도 */
+ const flinch=.55*pop((T-T_WIN[0]-.12)/.25),up=Math.max(flinch,e((T-T_RUN-.1)/.45))*(1-e((T-T_BLACK+.75)/.65)),hit=T>=T_HIT?Math.max(0,1-(T-T_HIT)*2.6):0,push=pop((T-T_LEAP+.35)/.3)*(1-.75*hit)*(1-.35*e((T-T_HIT-.7)/.8));
+ guard.visible=up>.01;const fight=T>=T_HIT?1:.25+.35*c((T-T_RUN)/1.2),V=(x,y,z)=>new THREE.Vector3(x,y,z);
+ for(const i of[0,1]){const sd=i?1:-1,fore=guard.children[i*2],palm=guard.children[i*2+1],q=t/(T>=T_HIT?58:120)+i*1.9,shake=fight*calm;
+  const w=V(sd*(.21+.12*hit-.03*push)+Math.sin(q)*.018*shake,-.62+up*(.42+.06*push)+Math.sin(q*1.3)*.022*shake+(i?.02:0),-.3-.17*push+Math.sin(q*.8)*.03*shake*push),el=V(sd*(.34+.06*hit),-.72+up*.22,.12);
+  const d=el.clone().sub(w),L=d.length();fore.position.copy(w);fore.quaternion.setFromUnitVectors(V(0,0,1),d.normalize());const a=fore.getObjectByName('arm');a.scale.z=L+.25;a.position.z=.05+(L+.25)/2;
+  palm.position.copy(w);palm.rotation.set(.12-.3*push+Math.sin(q*1.1)*.1*shake,sd*.18,-sd*(.1+.25*hit)+Math.sin(q*.9)*.07*shake)}}
 /* 전등이 꺼지면 바깥 빛도 함께 줄여 복도를 캄캄하게 만든다 */
 function crashDim(){if(S.phase!='crash')return;const k=Math.min(1,Math.max(0,(crashT-T_OFF)/2)),q=crashLit?1-.45*k:.16;hemi.intensity*=q;moon.intensity*=q}
 function crash(t,dt){const P=S.phase;
- if(P!='crash'&&P!='end'||S.msg.startsWith('🌅')){showOver(0);if(horde){scene.remove(horde);horde=null;builtKey=null;scene.fog.near=7;scene.fog.far=38}return}
+ if(P!='crash'&&P!='end'||S.msg.startsWith('🌅')){showOver(0);if(horde){scene.remove(horde);horde=null;if(guard){cam.remove(guard);guard=null}builtKey=null;scene.fog.near=7;scene.fog.far=38}return}
  crashT=P=='end'?T_END:crashT+dt;gunG.visible=false;cross.style.display='none';if(!horde)buildHorde();
  const T=crashT,c=x=>Math.min(1,Math.max(0,x)),ease=x=>{x=c(x);return x*x*(3-2*x)},dir=crashDir(),n=rooms(),calm=still()?.2:1;
  if(!crashStep){crashStep=1;sfx(3800,1.6,.9);sfx(160,1.4,1)}
@@ -1268,9 +1285,9 @@ function crash(t,dt){const P=S.phase;
  if(dark==crashLit){crashLit=!dark;if(T<T_LEAP){sfx(dark?300:2200,.12,.5);if(dark)groan(.4)}}
  for(const o of lamps)if(off.has(o.car)||o.car==room&&dark)o.l.intensity=0;else if(o.car==room&&T>T_FLICK)o.l.intensity=o.base*.8;
  for(const m of trainG.children)if(m.userData.i!=null){const r=spot(m.userData.i).r;if(off.has(r)||r==room&&T>=T_FLICK)m.visible=false}
- moveHorde(t,T);
+ moveHorde(t,T);moveGuard(t,T);
  /* 덮칠 때는 얼굴이 보이게 붉은 빛을 비춘다 */
- crashHit.position.set(.15,cam.position.y+.15,cam.position.z+dir*.15);crashHit.intensity=T<T_LEAP?0:(1.5+.5*Math.sin(t/70)*calm)*(1-ease((T-T_BLACK+.5)/.5));
+ crashHit.position.set(.15,cam.position.y+.15,cam.position.z+dir*.15);crashHit.intensity=T<T_LEAP?.6*ease((T-T_RUN)/.6):(1.5+.5*Math.sin(t/70)*calm)*(1-ease((T-T_BLACK+.5)/.5));
  cam.fov=70-ease((T-T_FLICK)/3)*8+(T>=T_HIT?16*fall:0);cam.updateProjectionMatrix();scene.fog.near=3;scene.fog.far=n>1?20:16;
  veil.style.opacity=T<T_STOP?.25*q:T>=T_HIT?.95:ease((T-T_FLICK)/4)*.5;
  showOver((T-T_BLACK)*3);

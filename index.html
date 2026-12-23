@@ -1207,13 +1207,15 @@ function cine(t,dt){const on=S.phase=='intro'&&home;shelter.visible=!!on;snow.vi
  snow.visible=dist>30;scene.fog.near=12;scene.fog.far=60;eye.style.opacity=Math.min(1,dark);
  if(home.mode=='wake'&&T>=WAKE&&home.titled){home={mode:'menu',t:0,cue:0};render()}
  else if(go&&T>=GO){home=null;eyeA=1;shelter.visible=false;firstArrive()}}
-/* 게임 오버: 급정거 → 먼 칸부터 소등 → 양쪽 창문을 깨고 손이 들어온다 → 복도에서 뛰어온다 → 덮쳐서 넘어진다 */
+/* 게임 오버: 급정거 → 먼 칸부터 소등 → 내 칸 불이 꺼지는 순간 놀라서 뒤로 쓰러진다 → 겨우 몸을 일으키면 창문이 깨진다 → 복도에서 뛰어온다 → 덮친다 */
 let crashT=0,crashStep=0,horde,crashLit=true,crashDark=0,crashHit;
-const T_STOP=1.7,T_OFF=2.7,T_FLICK=4.8,T_WIN=[5.9,7],T_RUN=7.9,T_LEAP=9.2,T_HIT=9.55,T_BLACK=11.1,T_END=12.3;
+const T_STOP=1.7,T_OFF=2.7,T_FLICK=4.8,T_FALL=4.95,T_LAND=5.75,T_SIT=6.3,T_WIN=[7.2,8.2],T_RUN=9.05,T_LEAP=10.25,T_HIT=10.55,T_BLACK=12.6,T_END=13.8,FALL_Z=.95;
 /* 마지막 전등이 꺼져 있는 구간 [시작, 끝] */
-const BLINKS=[[4.8,5.2],[5.9,6.05],[7,7.15],[7.75,7.95],[8.3,8.5],[8.8,8.95]];
+const BLINKS=[[4.8,5.02],[5.24,5.32],[7.2,7.35],[8.2,8.35],[8.9,9.1],[9.45,9.63],[9.9,10.03]];
 /* 긴 쪽 복도를 바라본다 (1: 뒤칸, -1: 기관실) */
 const crashDir=()=>rooms()-1-room>=room?1:-1;
+/* 내 자리: 칸 가운데에서 물러난 거리. 기관실은 뒤로 쓰러져도 계기판에 안 부딪히게 조금 앞에 선다 */
+const crashBack=()=>room?1.7:.75;
 /* 깨지는 창문: 0은 왼쪽 벽(-x), 1은 오른쪽 벽(+x). 기관실 오른쪽 가운데는 문이라 옆 창문을 쓴다 */
 const crashWin=i=>({sd:i?1:-1,off:i&&!room?2:0});
 function shriek(vol){snd(t=>{for(const[f,v]of[[620,.5],[910,.35],[1370,.2]]){const o=osc('sawtooth',f*.7,t,1.3),w=osc('sine',31,t,1.3),g=ac.createGain();g.gain.value=70;w.connect(g).connect(o.frequency);o.frequency.linearRampToValueAtTime(f*1.35,t+.22);o.frequency.exponentialRampToValueAtTime(f*.55,t+1.25);o.connect(filt('bandpass',f*1.6,1.5)).connect(env(t,.03,1.3,vol*v))}noise(t,1).connect(filt('bandpass',2600,1)).connect(env(t,.03,1,vol*.35))})}
@@ -1227,35 +1229,36 @@ function buildHorde(){horde=new THREE.Group();scene.add(horde);const R1=Math.ran
  crashHit=new THREE.PointLight(0xff3020,0,6);horde.add(crashHit)}
 /* 팔을 휘두르며 앞으로 뻗었다 당긴다 */
 function claw(a,q,sw,ext){a.rotation.x=Math.PI/2-Math.sin(q)*sw;a.position.z=.34+Math.cos(q)*ext;a.position.y=1.38+Math.sin(q)*sw*.3}
-function moveHorde(t,T){const dir=crashDir(),mid=room*LEN,z0=mid-dir*1.7,c=x=>Math.min(1,Math.max(0,x)),reach=rooms()>1?7:3.7;
+function moveHorde(t,T){const dir=crashDir(),mid=room*LEN,z0=mid-dir*crashBack(),c=x=>Math.min(1,Math.max(0,x)),reach=rooms()>1?7:3;
  for(const m of horde.children){const a=m.userData.run;if(!a)continue;const[l,r]=a.arms;
   if(a.set=='win'){const u=T-T_WIN[a.w];m.visible=u>=0;if(u<0)continue;const w=crashWin(a.w),k=c(u/.18),hit=T>T_HIT?.25:0,z=mid+w.off+(a.k-1)*.42;
    /* 창틀에 몸을 걸치고 팔을 휘두른다 */
    m.position.set(w.sd*(3.3-k*(a.k==1?1.12:.92)-hit),.3+Math.sin(t/90+a.ph)*.04,z);m.rotation.set(.18+k*.38+Math.sin(t/110+a.ph)*.08,-w.sd*Math.PI/2+Math.sin(t/170+a.ph)*.15,Math.sin(t/130+a.ph)*.12);
    claw(l,t/62+a.ph,.6,.16);claw(r,t/71+a.ph+2,.6,.16);a.jaw.scale.y=.6+.5*Math.sin(t/120+a.ph);continue}
   m.visible=T>=T_FLICK;if(!m.visible)continue;
-  const lead=a.i==0,run=T>=T_RUN,u=c((T-T_RUN)/(T_LEAP-T_RUN)),hit=T>=T_HIT;let far=reach+a.back-(reach-1.5)*u*u*(.4+.6*u),y=-.05,lean=0,wide=Math.min(1,.5+Math.max(0,3-far)*.4),x=a.x*wide,yaw=dir>0?Math.PI:0;
-  if(!run){/* 멀리 가만히 서서 고개만 꺾는다 */m.position.set(x*.9,y,z0+dir*far);m.rotation.set(0,yaw,Math.sin(t/900+a.ph)*.1);claw(l,0,0,0);claw(r,0,0,0);a.jaw.scale.y=.15;continue}
+  const lead=a.i==0,run=T>=T_RUN,u=c((T-T_RUN)/(T_LEAP-T_RUN)),hit=T>=T_HIT,boo=lead&&T<BLINKS[1][0]+.03;let far=boo?1.02:reach+a.back-(reach-1.2)*u*u*(.4+.6*u),y=-.05,lean=0,wide=Math.min(1,.5+Math.max(0,3-far)*.4),x=a.x*wide,yaw=dir>0?Math.PI:0;
+  if(!run){/* 멀리 가만히 서서 고개만 꺾는다. 불이 꺼진 순간에는 하나가 코앞에 와 있다 */m.position.set(boo?0:x*.9,y,z0+dir*far);m.rotation.set(boo?.12:0,yaw,boo?.16:Math.sin(t/900+a.ph)*.1);claw(l,boo?t/60:0,boo?.4:0,0);claw(r,boo?t/70:0,boo?.4:0,0);a.jaw.scale.y=boo?1.15:.15;continue}
   const g=t/62+a.ph;m.children[0].rotation.x=Math.sin(g)*.9;m.children[1].rotation.x=-Math.sin(g)*.9;y+=Math.abs(Math.sin(g))*.13;lean=.32;
-  if(lead&&T>=T_LEAP){const j=c((T-T_LEAP)/(T_HIT-T_LEAP));far=1.5-j*.62;y+=Math.sin(j*Math.PI*.6)*.3;lean=.32-.14*j}
-  if(hit){/* 넘어진 나를 둘러싸고 내려다본다 */const h=c((T-T_HIT)/.45);const ring=[[0,1.62],[-.62,1.75],[.62,1.75],[-1.05,1.5],[1.05,1.5],[-.3,2.3],[.35,2.3],[-.95,2.4],[.95,2.4]][a.i];x+=(ring[0]-x)*h;far=(lead?.88:far)+(ring[1]-(lead?.88:far))*h;y=-.05+(lead?.28*(1-h):0)+Math.sin(t/95+a.ph)*.05;lean=.42+Math.sin(t/140+a.ph)*.09+.16*c((T-T_HIT-.5)/1);yaw+=dir*Math.atan2(x,far)*.8;m.children[0].rotation.x=m.children[1].rotation.x=0}
-  m.position.set(x,y,z0+dir*far-(hit?dir*.45*c((T-T_HIT)/.3):0));m.rotation.set(lean,yaw,Math.sin(g*.5)*.13);
-  const am=hit?.6:.35;claw(l,t/(hit?70:85)+a.ph,am,hit?.18:.08);claw(r,t/(hit?64:78)+a.ph+2,am,hit?.18:.08);a.jaw.scale.y=lead?.4+.8*c((T-T_LEAP+.4)/.4):.6+.4*Math.sin(t/100+a.ph)}}
-/* 플레이어의 두 팔: 카메라에 붙어 있고, 손바닥을 펴서 좀비를 막는다 */
+  if(lead&&T>=T_LEAP){const j=c((T-T_LEAP)/(T_HIT-T_LEAP));far=1.2-j*.8;y+=Math.sin(j*Math.PI*.8)*.25;lean=.32+.2*j}
+  if(hit){/* 누워 있는 나에게 몰려와 내려다본다 */const p0=lead?.4:Math.max(far,1+a.back*.6),h=c((T-T_HIT-a.i*.06)/.5),h2=h*h*(3-2*h),ring=[[0,1.35],[-.72,1.1],[.72,1.1],[-1.05,.45],[1.05,.45],[-.4,1.9],[.42,1.9],[-1.15,1.55],[1.15,1.55]][a.i];
+   x+=(ring[0]-x)*h2;far=p0+(ring[1]-FALL_Z-p0)*h2;y=-.05+Math.abs(Math.sin(g*.6))*.06*(1-h2)+Math.sin(t/95+a.ph)*.03;lean=(lead?.5:.32)+(.45-(lead?.5:.32))*h2+Math.sin(t/150+a.ph)*.06+.12*c((T-T_HIT-.8)/.9);yaw+=dir*Math.atan2(x,Math.max(.3,far+FALL_Z))*h2;for(const i of[0,1])m.children[i].rotation.x*=.5*(1-h2)}
+  m.position.set(x,y,z0+dir*far);m.rotation.set(lean,yaw,Math.sin(g*.5)*.13);
+  const am=hit?.6:.35;claw(l,t/(hit?70:85)+a.ph,am,hit?.18:.08);claw(r,t/(hit?64:78)+a.ph+2,am,hit?.18:.08);a.jaw.scale.y=lead?.4+.7*c((T-T_LEAP+.4)/.4)+.2*Math.sin(t/110):.6+.4*Math.sin(t/100+a.ph)}}
+/* 플레이어의 오른팔: 카메라에 붙어 있고, 손바닥을 펴서 좀비를 막는다. 왼팔은 바닥을 짚고 있어 보이지 않는다 */
 let guard;
-function buildGuard(){guard=new THREE.Group();cam.add(guard);const COAT=0x4a5568,CUFF=0x2f3745,SKIN=0xc99b7a;
- for(const sd of[-1,1]){const fore=new THREE.Group(),palm=new THREE.Group();guard.add(fore,palm);
+function buildGuard(){guard=new THREE.Group();cam.add(guard);const COAT=0x4a5568,CUFF=0x2f3745,SKIN=0xc99b7a,sd=1;
+ {const fore=new THREE.Group(),palm=new THREE.Group();guard.add(fore,palm);
   box(fore,.115,.115,1,COAT,0,0,.5).name='arm';box(fore,.135,.135,.06,CUFF,0,0,.05);box(fore,.075,.07,.08,SKIN,0,0,0);
   box(palm,.105,.11,.036,SKIN,0,.055,0);
   /* 손가락은 두 마디씩, 끝이 살짝 굽는다 */
-  for(let k=0;k<4;k++){const f=new THREE.Group();f.position.set((k-1.5)*.027,.108,0);f.rotation.z=-(k-1.5)*.13;const L=[.05,.058,.056,.044][sd>0?k:3-k];box(f,.022,L,.026,SKIN,0,L/2,0);const tip=new THREE.Group();tip.position.y=L;tip.rotation.x=-.35;box(tip,.02,L*.8,.024,0xbd8f76,0,L*.4,0);f.add(tip);palm.add(f)}
+  for(let k=0;k<4;k++){const f=new THREE.Group();f.position.set((k-1.5)*.027,.108,0);f.rotation.z=-(k-1.5)*.13;const L=[.05,.058,.056,.044][k];box(f,.022,L,.026,SKIN,0,L/2,0);const tip=new THREE.Group();tip.position.y=L;tip.rotation.x=-.35;box(tip,.02,L*.8,.024,0xbd8f76,0,L*.4,0);f.add(tip);palm.add(f)}
   const th=new THREE.Group();th.position.set(-sd*.05,.035,0);th.rotation.z=sd*.95;box(th,.026,.075,.028,SKIN,0,.035,0);palm.add(th)}}
 function moveGuard(t,T){if(!guard)buildGuard();const c=x=>Math.min(1,Math.max(0,x)),e=x=>{x=c(x);return x*x*(3-2*x)},pop=x=>1-(1-c(x))**3,calm=still()?.3:1;
  /* up: 팔을 든 정도, push: 앞으로 뻗은 정도 */
- const flinch=.55*pop((T-T_WIN[0]-.12)/.25),up=Math.max(flinch,e((T-T_RUN-.1)/.45))*(1-e((T-T_BLACK+.75)/.65)),hit=T>=T_HIT?Math.max(0,1-(T-T_HIT)*2.6):0,push=pop((T-T_LEAP+.35)/.3)*(1-.75*hit)*(1-.35*e((T-T_HIT-.7)/.8));
+ const air=pop((T-T_FALL)/.18)*(1-e((T-T_LAND)/.3)),flinch=.55*pop((T-T_WIN[0]-.12)/.25),up=Math.max(air,Math.max(flinch,e((T-T_RUN-.1)/.45))*(1-e((T-T_BLACK+.75)/.65))),hit=Math.max(air,T>=T_HIT?.7*(1-e((T-T_HIT)/.4)):0),push=Math.max(.5*air,pop((T-T_LEAP+.35)/.3)*(1-.6*hit)*(1-.3*e((T-T_HIT-1)/.8)));
  guard.visible=up>.01;const fight=T>=T_HIT?1:.25+.35*c((T-T_RUN)/1.2),V=(x,y,z)=>new THREE.Vector3(x,y,z);
- for(const i of[0,1]){const sd=i?1:-1,fore=guard.children[i*2],palm=guard.children[i*2+1],q=t/(T>=T_HIT?58:120)+i*1.9,shake=fight*calm;
-  const w=V(sd*(.21+.12*hit-.03*push)+Math.sin(q)*.018*shake,-.62+up*(.42+.06*push)+Math.sin(q*1.3)*.022*shake+(i?.02:0),-.3-.17*push+Math.sin(q*.8)*.03*shake*push),el=V(sd*(.34+.06*hit),-.72+up*.22,.12);
+ {const sd=1,[fore,palm]=guard.children,q=t/(T>=T_HIT?58:120),shake=fight*calm;
+  const w=V(sd*(.22+.15*hit-.13*push)+Math.sin(q)*.018*shake,-.62+up*(.42+.06*push)+Math.sin(q*1.3)*.022*shake+.02,-.3-.24*push+Math.sin(q*.8)*.03*shake*push),el=V(sd*(.34+.06*hit),-.72+up*.22,.12);
   const d=el.clone().sub(w),L=d.length();fore.position.copy(w);fore.quaternion.setFromUnitVectors(V(0,0,1),d.normalize());const a=fore.getObjectByName('arm');a.scale.z=L+.25;a.position.z=.05+(L+.25)/2;
   palm.position.copy(w);palm.rotation.set(.12-.3*push+Math.sin(q*1.1)*.1*shake,sd*.18,-sd*(.1+.25*hit)+Math.sin(q*.9)*.07*shake)}}
 /* 전등이 꺼지면 바깥 빛도 함께 줄여 복도를 캄캄하게 만든다 */
@@ -1265,32 +1268,35 @@ function crash(t,dt){const P=S.phase;
  crashT=P=='end'?T_END:crashT+dt;gunG.visible=false;cross.style.display='none';if(!horde)buildHorde();
  const T=crashT,c=x=>Math.min(1,Math.max(0,x)),ease=x=>{x=c(x);return x*x*(3-2*x)},dir=crashDir(),n=rooms(),calm=still()?.2:1;
  if(!crashStep){crashStep=1;sfx(3800,1.6,.9);sfx(160,1.4,1)}
+ const thud=v=>{sfx(75,1.1,v);sfx(420,.35,v);for(let i=0;i<22;i++){const s=.015+Math.random()*.025,m=box(scene,s,s,s,0x9a8f84,(Math.random()-.5)*1.4,.06,cam.position.z+dir*Math.random()*.9);fx.push({m,t:1.1,vx:(Math.random()-.5)*1.6,vy:1+Math.random()*2,vz:(Math.random()-.5)*1.6,g:4,spin:5})}};
  /* 창문이 깨진다: 유리가 안쪽으로 쏟아진다 */
- for(const i of[0,1])if(T>=T_WIN[i]&&crashStep==1+i){crashStep=2+i;const w=crashWin(i);(S.win||(S.win={}))[wkey(room,w.sd,w.off)]=0;if(S.board)delete S.board[wkey(room,w.sd,w.off)];
-  if(P=='crash'){glassBreak();sfx(140,.8,1);groan(.8,60,1);for(let k=0;k<26;k++){const m=box(scene,.03,.05+Math.random()*.1,.05+Math.random()*.08,0xffffff,w.sd*1.9,1.3+Math.random()*.9,room*LEN+w.off+Math.random()*1.4-.7);m.material=glass;fx.push({m,t:.9,vx:-w.sd*(1+Math.random()*3.5),vy:Math.random()*2.5,vz:(Math.random()-.5)*3,spin:9})}}}
- if(T>=T_RUN&&crashStep==3){crashStep=4;shriek(.35)}
- if(T>=T_LEAP&&crashStep==4){crashStep=5;shriek(.8);sfx(130,1.2,1)}
- if(T>=T_HIT&&crashStep==5){crashStep=6;sfx(90,.9,1);sfx(700,.3,.9);groan(1,50,1.6);groan(.9,75,1.4)}
- /* 카메라: 급정거로 쏠림 → 복도로 돌아봄 → 깨지는 창문을 홱 돌아봄 → 복도 → 뒤로 넘어짐 */
- const home=room*LEN-dir*1.7,k=ease((T-T_STOP)/1),lurch=T<T_STOP?Math.sin(c(T/.45)*Math.PI/2)*.7*(1-ease((T-.7)/1)):0,q=Math.max(0,1-T/T_STOP),br=Math.sin(t/(T>T_FLICK?260:520))*.012;
- const snap=u=>1-(1-c(u))**3,jolt=T_WIN.reduce((v,x)=>v+(T>=x?Math.max(0,1-(T-x)*2.2):0),0)*.5+(T>=T_HIT?Math.max(0,1-(T-T_HIT)*1.1)*1.6+.22:T>=T_RUN?.18*c((T-T_RUN)/1.3):0),sh=jolt*calm;
- const fall=snap((T-T_HIT)/.5),y0=Math.atan2(Math.sin(viewYaw),Math.cos(viewYaw)),y1=dir>0?(y0<0?-Math.PI:Math.PI):0;
- let peek=0;for(const i of[0,1]){const w=crashWin(i),z=w.off+dir*1.7,ang=dir*Math.atan2(w.sd*2,dir*z);peek+=ang*.85*snap((T-T_WIN[i]-.08)/.28)*(1-snap((T-(i?T_RUN-.15:T_WIN[1]))/.28))}
- cam.position.set(Math.sin(t/23)*.07*q+Math.sin(t/19)*.07*sh,1.65+br+Math.sin(t/31)*.06*q+Math.sin(t/15)*.06*sh-1.08*fall,camZ+(home-camZ)*k-lurch-dir*.45*fall);
- cam.rotation.set(-Math.sin(c(T/.9)*Math.PI)*.25+.62*fall+Math.sin(t/17)*.05*sh,y0+(y1-y0)*k+peek+Math.sin(t/27)*.03*sh,Math.sin(t/41)*.04*q+br*.6+.2*fall+Math.sin(t/21)*.07*sh);
+ const smash=i=>{const w=crashWin(i),key=wkey(room,w.sd,w.off);(S.win||(S.win={}))[key]=0;if(S.board)delete S.board[key];glassBreak();sfx(140,.8,1);groan(.8,60,1);
+  for(let k=0;k<26;k++){const m=box(scene,.03,.05+Math.random()*.1,.05+Math.random()*.08,0xffffff,w.sd*1.9,1.3+Math.random()*.9,room*LEN+w.off+Math.random()*1.4-.7);m.material=glass;fx.push({m,t:.9,vx:-w.sd*(1+Math.random()*3.5),vy:Math.random()*2.5,vz:(Math.random()-.5)*3,spin:9})}};
+ const cues=[[T_FLICK,()=>{sfx(110,1,1);sfx(2600,.12,.9)}],[T_FLICK+.16,()=>shriek(.7)],[T_LAND,()=>thud(1)],[T_WIN[0],()=>smash(0)],[T_WIN[1],()=>smash(1)],[T_RUN,()=>shriek(.35)],[T_LEAP,()=>{shriek(.8);sfx(130,1.2,1)}],[T_HIT,()=>{thud(.9);groan(1,50,1.8);groan(.9,72,1.6)}]];
+ while(P=='crash'&&crashStep<=cues.length&&T>=cues[crashStep-1][0])cues[crashStep++-1][1]();
+ /* 카메라: 급정거로 쏠림 → 복도로 돌아봄 → 놀라서 뒤로 쓰러짐 → 몸을 일으킴 → 깨지는 창문을 홱 돌아봄 → 덮쳐서 다시 눕혀짐 */
+ const home=room*LEN-dir*crashBack(),k=ease((T-T_STOP)/1),lurch=T<T_STOP?Math.sin(c(T/.45)*Math.PI/2)*.7*(1-ease((T-.7)/1)):0,q=Math.max(0,1-T/T_STOP),br=Math.sin(t/(T>T_FLICK?260:520))*.012;
+ const snap=u=>1-(1-c(u))**3,jolt=T_WIN.reduce((v,x)=>v+(T>=x?Math.max(0,1-(T-x)*2.2):0),0)*.5+[[T_FALL,4,.5],[T_LAND,2.6,1.5],[T_HIT,1.6,1.8]].reduce((v,[x,d,a])=>v+(T>=x?Math.max(0,1-(T-x)*d)*a:0),0)+(T>=T_HIT?.16:T>=T_RUN?.18*c((T-T_RUN)/1.2):0),sh=jolt*calm;
+ /* 처음엔 비틀거리다가 점점 빨리 넘어가고, 바닥에 부딪히면 한 번 튕긴다. sit: 팔꿈치로 몸을 일으킨 정도, flat: 다시 눕혀진 정도 */
+ const air=c((T-T_FALL)/(T_LAND-T_FALL)),fall=air*air*(.55+.45*air),tip=ease(air*.6+air*air*.4),hop=(x,h)=>{const b=T-x;return b>0&&b<.55?Math.abs(Math.sin(b/.275*Math.PI))*Math.exp(-b*5)*h:0},bounce=hop(T_LAND,1)+hop(T_HIT+.15,.5),swing=Math.sin(air*Math.PI),sit=ease((T-T_SIT)/.65),flat=snap((T-T_HIT)/.24),rise=sit*(1-flat);
+ const y0=Math.atan2(Math.sin(viewYaw),Math.cos(viewYaw)),y1=dir>0?(y0<0?-Math.PI:Math.PI):0,look=T_WIN.reduce((v,x,i)=>v+snap((T-x-.08)/.28)*(1-snap((T-(i?T_RUN-.15:T_WIN[1]))/.28)),0),pitch=1.02*tip*(1-.86*rise)+rise*(.24*look+.34*ease((T-T_RUN-.5)/.7));
+ let peek=0;for(const i of[0,1]){const w=crashWin(i),z=w.off+dir*(crashBack()+FALL_Z),ang=dir*Math.atan2(w.sd*2,dir*z);peek+=ang*.85*snap((T-T_WIN[i]-.08)/.28)*(1-snap((T-(i?T_RUN-.15:T_WIN[1]))/.28))}
+ cam.position.set(Math.sin(t/23)*.07*q+Math.sin(t/19)*.07*sh,1.65+br+Math.sin(t/31)*.06*q+Math.sin(t/15)*.06*sh-1.37*fall+.38*rise+.16*bounce+Math.sin(t/210)*.015*sit,camZ+(home-camZ)*k-lurch-dir*FALL_Z*tip);
+ cam.rotation.set(-Math.sin(c(T/.9)*Math.PI)*.25+pitch-.2*bounce+Math.sin(t/17)*.05*sh,y0+(y1-y0)*k+peek+Math.sin(t/27)*.03*sh,Math.sin(t/41)*.04*q+br*.6+.34*swing+.13*tip*(1-.7*rise)+Math.sin(t/21)*.07*sh);
  /* 먼 칸부터 내 칸 쪽으로 불이 꺼진다. 불이 꺼진 칸의 동료는 보이지 않는다 */
  const order=[...Array(n).keys()].filter(i=>i!=room).sort((a,b)=>Math.abs(b-room)-Math.abs(a-room)),gap=order.length?(T_FLICK-.4-T_OFF)/order.length:0;
  const off=new Set(order.filter((i,j)=>T>=T_OFF+j*gap));if(off.size>crashDark){crashDark=off.size;sfx(260,.35,.8);sfx(1800,.08,.4)}
  const dark=T>=T_LEAP||BLINKS.some(b=>T>=b[0]&&T<b[1]);
- if(dark==crashLit){crashLit=!dark;if(T<T_LEAP){sfx(dark?300:2200,.12,.5);if(dark)groan(.4)}}
+ if(dark==crashLit){crashLit=!dark;if(T>T_FLICK+.1&&T<T_LEAP){sfx(dark?300:2200,.12,.5);if(dark)groan(.4)}}
  for(const o of lamps)if(off.has(o.car)||o.car==room&&dark)o.l.intensity=0;else if(o.car==room&&T>T_FLICK)o.l.intensity=o.base*.8;
  for(const m of trainG.children)if(m.userData.i!=null){const r=spot(m.userData.i).r;if(off.has(r)||r==room&&T>=T_FLICK)m.visible=false}
  moveHorde(t,T);moveGuard(t,T);
  /* 덮칠 때는 얼굴이 보이게 붉은 빛을 비춘다 */
- crashHit.position.set(.15,cam.position.y+.15,cam.position.z+dir*.15);crashHit.intensity=T<T_LEAP?.6*ease((T-T_RUN)/.6):(1.5+.5*Math.sin(t/70)*calm)*(1-ease((T-T_BLACK+.5)/.5));
- cam.fov=70-ease((T-T_FLICK)/3)*8+(T>=T_HIT?16*fall:0);cam.updateProjectionMatrix();scene.fog.near=3;scene.fog.far=n>1?20:16;
- veil.style.opacity=T<T_STOP?.25*q:T>=T_HIT?.95:ease((T-T_FLICK)/4)*.5;
- showOver((T-T_BLACK)*3);
+ crashHit.position.set(.15,cam.position.y+.15+.2*fall,cam.position.z+dir*.15);crashHit.intensity=T<T_LEAP?.6*ease((T-T_RUN)/.6):(1.5+.5*Math.sin(t/70)*calm)*(1-ease((T-T_BLACK+.5)/.5));
+ cam.fov=70-ease((T-T_FLICK)/3)*8+10*fall*(1-.6*rise);cam.updateProjectionMatrix();scene.fog.near=3;scene.fog.far=n>1?20:16;
+ veil.style.opacity=T<T_STOP?.25*q:T>=T_HIT?.95:ease((T-T_FLICK)/5)*.5;
+ /* 머리를 부딪힌 순간 눈앞이 캄캄해졌다가 돌아온다 */
+ showOver(T>=T_LAND&&T<T_LAND+.4?.92*(1-ease((T-T_LAND-.06)/.32)):(T-T_BLACK)*3);
  if(P=='crash'&&T>T_END)go('end')}
 let slowN=0,slowSum=0;
 function autoRes(ms){if(!R||home&&home.mode!='menu'||document.hidden||!(ms>0)||ms>250)return;slowSum+=ms;if(++slowN<90)return;const avg=slowSum/slowN;slowN=slowSum=0;const pr=R.getPixelRatio();

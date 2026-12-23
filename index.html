@@ -206,17 +206,22 @@ const CHECK={
  cert:['📜 증명서 요구'],
  back:['🔄 뒤돌게 하기','등과 목덜미가 깨끗하다.','옷 등판이 길게 찢어져 있다. 철조망에 걸렸다고 한다.','목덜미에 선명한 잇자국이 있다.'],
  skill:['🧰 특기가 뭐지?'],
- ask:['💬 어디서 왔나','"앞 역에서 왔어요. 거긴 어제 불이 꺼졌죠."','"글쎄요… 너무 추워서 날짜 감각이 없어요."','"앞 역… 앞 역… 문. 열어. 주세요."']};
+ ask:['💬 어디서 왔나']};
+/* 출신: 말하는 출신(v.home)이 증명서의 출신과 같아야 진짜다 */
+const HOMES=[['눈꽃역','역 앞 시계탑까지 얼어붙었어요.'],['등대마을','바다가 꽁꽁 얼어서 걸어서 건넜어요.'],['강철시','공장 굴뚝 불이 며칠 전에 꺼졌죠.'],['솔숲마을','땔감이 다 떨어져서 떠날 수밖에 없었어요.'],['탄광촌','갱도 안에 숨어서 버텼어요.'],['남문시장','시장 천막이 눈에 다 무너졌어요.']];
+const askSay=v=>{const[h,l]=HOMES[v.home];return v.r.ask==3?`"${h}… ${h}… 문. 열어. 주세요."`:v.r.ask==2?`"${h}… 이었나? 글쎄요, 너무 추워서 기억이 흐려요."`:`"${h}에서 왔어요. ${l}"`};
+/* 뒤돌게 한 뒤에는 증명서를 요구해도 뒤돈 채로 있는다. 다른 질문을 하면 앞을 본다 */
+const facingBack=v=>v.seen.filter(k=>k!='cert').pop()=='back';
 const JOB_NAME=['정비사','간호사','농부','군인','학생','상인'];
-/* 증명서: 진짜는 ❄️ 도장, 남부선 관리국, 발급 30일 이내, 직업 일치. 위조는 그중 하나가 틀린다 */
+/* 증명서: 진짜는 ❄️ 도장, 남부선 관리국, 발급 30일 이내, 직업과 출신 일치. 위조는 그중 하나가 틀린다 */
 const PATCH=['#f0c030','#d8392b','#35c98a'];
 /* 증명서 사진: 앞모습과 뒷모습. 뒷모습은 좌우가 뒤집혀 보인다 */
 const photo=(c,back)=>{const skin='#d2a68a',px=c.patch.side>0?17:35;return`<figure style="margin:0;text-align:center"><svg width="64" height="80" viewBox="0 0 64 80" style="background:#cbbf9c;border:1px solid #6b5f45"><rect x="17" y="40" width="30" height="40" fill="${c.coat}"/><rect x="8" y="42" width="8" height="34" fill="${c.coat}"/><rect x="48" y="42" width="8" height="34" fill="${c.coat}"/><rect x="20" y="14" width="24" height="24" fill="${back?c.hair:skin}"/><rect x="19" y="10" width="26" height="8" fill="${c.hair}"/>${back?`<rect x="${px}" y="56" width="12" height="12" fill="${PATCH[c.patch.color]}"/>`:'<rect x="24" y="23" width="5" height="4" fill="#241810"/><rect x="35" y="23" width="5" height="4" fill="#241810"/><rect x="27" y="31" width="10" height="2" fill="#6e3b36"/>'}</svg><figcaption style="font-size:11px">${back?'뒷모습':'앞모습'}</figcaption></figure>`};
-function makeCert(p,kind,patch){if(kind=='lost')return{lost:true};const c={seal:'❄️',office:'남부선 관리국',days:1+rnd(30),job:p,fake:kind=='fake',coat:PEOPLE[p][2],hair:PEOPLE[p][3],patch:{...patch}};
- if(c.fake)[()=>c.seal='✳️',()=>c.office='남부선 관리단',()=>c.days=31+rnd(30),()=>c.job=(p+1+rnd(5))%6,
+function makeCert(p,kind,patch,home){if(kind=='lost')return{lost:true};const c={seal:'❄️',office:'남부선 관리국',days:1+rnd(30),job:p,home,fake:kind=='fake',coat:PEOPLE[p][2],hair:PEOPLE[p][3],patch:{...patch}};
+ if(c.fake)[()=>c.seal='✳️',()=>c.office='남부선 관리단',()=>c.days=31+rnd(30),()=>c.job=(p+1+rnd(5))%6,()=>c.home=(home+1+rnd(5))%6,
   /* 남의 사진: 머리색, 옷 색, 덧댄 천 중 하나가 다르다 */
-  ()=>[()=>c.hair='#e3c66a',()=>c.coat='#a8323a',()=>c.patch={side:-patch.side,color:(patch.color+1)%3}][rnd(3)]()][Math.random()<.5?4:rnd(4)]();return c}
-const certHTML=c=>c.lost?'<p style="margin:4px 0">📜 "증명서요? …눈보라 속에서 잃어버렸어요."</p>':`<div style="background:#e9dfc2;color:#2a2418;border-radius:8px;padding:8px 12px;margin:6px 0;max-width:320px"><b>통행 증명서</b><div style="display:flex;gap:8px;margin:6px 0">${photo(c,false)}${photo(c,true)}</div>직업: ${JOB_NAME[c.job]}<br>발급처: ${c.office}<br>발급: ${c.days}일 전<br>도장: <span style="font-size:22px">${c.seal}</span></div><p style="font-size:13px;opacity:.75;margin:0">진짜 기준: ❄️ 도장 · 남부선 관리국 · 30일 이내 · 말한 직업과 일치 · 사진(머리색, 옷, 등의 덧댄 천)이 본인과 같음</p>`;
+  ()=>[()=>c.hair='#e3c66a',()=>c.coat='#a8323a',()=>c.patch={side:-patch.side,color:(patch.color+1)%3}][rnd(3)]()][Math.random()<.4?5:rnd(5)]();return c}
+const certHTML=c=>c.lost?'<p style="margin:4px 0">📜 "증명서요? …눈보라 속에서 잃어버렸어요."</p>':`<div style="background:#e9dfc2;color:#2a2418;border-radius:8px;padding:8px 12px;margin:6px 0;max-width:320px"><b>통행 증명서</b><div style="display:flex;gap:8px;margin:6px 0">${photo(c,false)}${photo(c,true)}</div>직업: ${JOB_NAME[c.job]}<br>출신: ${HOMES[c.home][0]}<br>발급처: ${c.office}<br>발급: ${c.days}일 전<br>도장: <span style="font-size:22px">${c.seal}</span></div><p style="font-size:13px;opacity:.75;margin:0">진짜 기준: ❄️ 도장 · 남부선 관리국 · 30일 이내 · 말한 직업·출신과 일치 · 사진(머리색, 옷, 등의 덧댄 천)이 본인과 같음</p>`;
 const tries=()=>3;
 function newVisitor(){const roll=Math.random(),inf=roll<.35,thief=!inf&&roll<.5,p=rnd(PEOPLE.length),r={},mix=['back','ask'].sort(()=>Math.random()-.5);
  mix.forEach(k=>r[k]=1);
@@ -225,7 +230,7 @@ function newVisitor(){const roll=Math.random(),inf=roll<.35,thief=!inf&&roll<.5,
  /* 특기 질문의 반응: 3은 감염자만, 2(얼버무림)는 누구나 가끔 */
  r.skill=inf&&Math.random()<.3?3:Math.random()<(inf?.4:thief?.5:.12)?2:1;
  const q=Math.random(),kind=thief?'fake':inf?(q<.5?'fake':q<.75?'lost':'real'):(q<.12?'lost':'real');
- const patch={side:rnd(2)?1:-1,color:rnd(3)};return{p,g:1+rnd(5),inf,thief,r,patch,cert:makeCert(p,kind,patch),seen:[]}}
+ const patch={side:rnd(2)?1:-1,color:rnd(3)},home=rnd(HOMES.length);return{p,home,g:1+rnd(5),inf,thief,r,patch,cert:makeCert(p,kind,patch,home),seen:[]}}
 function knock(){S.queue=2+rnd(3);S.v=newVisitor();room=0;yaw=0;pitch=0;knockSnd();go('meet')}
 const TALK=[
  ['"이 열차 엔진, 소리가 아직 좋아."','"손주도 기차를 좋아했지."','"바퀴가 얼기 전에 자주 봐줘야 해."'],
@@ -354,7 +359,7 @@ function render(){queueMicrotask(healUI);queueMicrotask(fixUI);const P=S.phase;
  if(P=='special')specialUI();
  if(P=='meet'&&act)show(`<p>${S.v.timeout?'⌛ 시간 초과! 방문자가 돌아선다…':ACT_TEXT[act.type]}</p>`,[]);
  else if(P=='meet'){const v=S.v,w=PEOPLE[v.p],n=v.seen.length;
-  show(`<p>${S.msg}</p><p><b>똑, 똑.</b> "${w[0]}입니다. 제발 열어주세요."<br>단서는 <b>${Math.max(0,tries()-n)}번</b> 더 확인할 수 있다.</p>`+v.seen.map(k=>k=='cert'?certHTML(v.cert):k=='skill'?`<p style="margin:4px 0">🧰 특기가 뭐지?: ${v.r.skill==3?'"특기… 특기… 특… 문. 열어. 주세요." (실력 ?)':v.r.skill==2?`"어… 그게… 이것저것 다 해요. 뭐든요." (실력 ${stars(v.g||3)})`:`"${TRAIT[v.p].split('.')[0]}." ${SKILL_SAY[(v.g||3)-1]} (실력 ${stars(v.g||3)})`}</p>`:`<p style="margin:4px 0">${CHECK[k][0]}: ${CHECK[k][v.r[k]]}</p>`).join(''),[
+  show(`<p>${S.msg}</p><p><b>똑, 똑.</b> "${w[0]}입니다. 제발 열어주세요."<br>단서는 <b>${Math.max(0,tries()-n)}번</b> 더 확인할 수 있다.</p>`+v.seen.map(k=>k=='cert'?certHTML(v.cert):k=='skill'?`<p style="margin:4px 0">🧰 특기가 뭐지?: ${v.r.skill==3?'"특기… 특기… 특… 문. 열어. 주세요." (실력 ?)':v.r.skill==2?`"어… 그게… 이것저것 다 해요. 뭐든요." (실력 ${stars(v.g||3)})`:`"${TRAIT[v.p].split('.')[0]}." ${SKILL_SAY[(v.g||3)-1]} (실력 ${stars(v.g||3)})`}</p>`:`<p style="margin:4px 0">${CHECK[k][0]}: ${k=='ask'?askSay(v):CHECK[k][v.r[k]]}</p>`).join(''),[
   ...Object.keys(CHECK).map(k=>[CHECK[k][0],()=>{v.seen.push(k);yaw=0;pitch=0;render()},n>=tries()||v.seen.includes(k)]),
   [S.crew>=cap()?'🚪 자리 없음':'🔓 문을 연다',()=>startAct('open'),S.crew>=cap()],['🔒 돌려보낸다',()=>startAct('reject')],
   ['🔫 쏜다',()=>startAct('shoot'),false,()=>{aim=true;sfx(900,.12,.6)}]])}
@@ -447,7 +452,7 @@ function meetFx(t,dt){if(S.phase!='meet'){act=null;aim=false;aimK=0;gunG.rotatio
  aimK+=((aim?1:0)-aimK)*Math.min(1,dt*6);if(shutter)shutter.position.z=aimK*.38;
  const vp=visG.children[0];if(aimK>.02){cam.position.x+=(1.2-cam.position.x)*aimK;cam.position.y=1.65-.35*aimK;cam.rotation.x+=(-.12-cam.rotation.x)*aimK;
   if(gun()+evo(gun())!==shownGun){shownGun=gun()+evo(gun());gunG.userData.spin=null;buildGun()}gunG.visible=true;gunG.position.set(.2*(1-aimK),-.15-.4*(1-aimK),-.55);gunG.rotation.x=-.12;muzzle.visible=false}
- turnK+=((!act&&S.v&&S.v.seen[S.v.seen.length-1]=='back'?1:0)-turnK)*Math.min(1,dt*(act?14:4));if(vp)vp.rotation.y=-Math.PI/2+turnK*Math.PI; // 문 앞에서 행동하면 바로 앞으로 돌아선다
+ turnK+=((!act&&S.v&&facingBack(S.v)?1:0)-turnK)*Math.min(1,dt*(act?14:4));if(vp)vp.rotation.y=-Math.PI/2+turnK*Math.PI; // 문 앞에서 행동하면 바로 앞으로 돌아선다
  if(!act||!vp)return;const A=act,T=(A.t+=dt),inf=S.v.inf;
  if(A.type=='shoot'){if(!A.done&&T>.12){A.done=true;sfx(1800,.5,1);sfx(90,.8,1);tracer(new THREE.Vector3(4.4,1.1,0));
     for(let i=0;i<24;i++){const m=box(scene,.05,.05,.05,0x9d1f2b,4.25,1.1,0);fx.push({m,t:.6,vx:Math.random()*2,vy:Math.random()*2,vz:Math.random()*2-1})}}
@@ -845,7 +850,7 @@ function person(w,v){const g=new THREE.Group(),coat=new THREE.Color(w[2]).getHex
  if(v&&v.patch)box(g,.13,.13,.02,parseInt(PATCH[v.patch.color].slice(1),16),v.patch.side*.17,1.02,-.175);
  if(v&&v.seen.includes('back')){const m=v.r.back;if(m==2)for(let k=0;k<6;k++)box(g,.1,.11,.02,0x14100e,-.12+k*.05+(k%2)*.03,1.36-k*.09,-.17).rotation.z=.6;
   if(m==3){box(g,.2,.16,.02,skin,0,1.45,-.165);for(let k=0;k<5;k++)for(const y of[1.41,1.49])box(g,.026,.03,.02,0x8c1018,-.064+k*.032,y+(y>1.45?1:-1)*(2-Math.abs(k-2))*.012,-.18)}}
- if(v&&v.seen.includes('cert')&&!v.cert.lost){box(g,.3,.22,.02,0xe9dfc2,.3,1.3,.34);box(g,.07,.07,.02,v.cert.seal=='❄️'?0x2f6fd0:0x3f9a4a,.37,1.25,.355);for(let k=0;k<3;k++)box(g,.14,.014,.02,0x3a3428,.26,1.37-k*.045,.352)}
+ if(v&&v.seen.includes('cert')&&!v.cert.lost){/* 뒤돌아 있으면 등 뒤로 내민다 */const b=facingBack(v),x=b?-.41:.3,y=b?.8:1.3,z=b?-.2:.34,f=b?-1:1;box(g,.3,.22,.02,0xe9dfc2,x,y,z);box(g,.07,.07,.02,v.cert.seal=='❄️'?0x2f6fd0:0x3f9a4a,x+f*.07,y-.05,z+f*.015);for(let k=0;k<3;k++)box(g,.14,.014,.02,0x3a3428,x-f*.04,y+.07-k*.045,z+f*.012)}
  g.userData.pt=g.children.slice(0,7);return g}
 function animP(g,t,mode,ph){const p=g.userData.pt;if(!p)return;const b=Math.sin(t/700+ph),sh=Math.sin(t/55+ph)*.012;
  g.position.x+=0;p[5].rotation.z=Math.sin(t/900+ph)*.06;p[5].position.y=1.72+b*.012;p[2].scale.y=1+b*.012;
@@ -1324,7 +1329,7 @@ addEventListener('keyup',e=>{delete keys[e.code];if(e.code=='Space'){held=false;
 addEventListener('blur',()=>{for(const k in keys)delete keys[k];held=false});
 function keyAim(dt){if(S.phase!='fight'){if(document.pointerLockElement===cv)document.exitPointerLock();return}
  const d=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);const lim=S.up?1.9:1;aimX=Math.max(-lim,Math.min(lim,aimX+d*dt*1.6))}
-function start(d){if(d&&d.S){({S,Z,left}=d);S.smithFix??=1;if(S.phase=='motion')S.phase='rest';Z=(Z||[]).filter(z=>'car' in z);if(S.phase=='meet'&&!S.v){S.v=newVisitor();S.queue=1}}if(!S.folk){S.folk=[];for(let i=1;i<S.crew;i++)S.folk.push(newFolk(i%PEOPLE.length))}syncCrew();if(S.v&&!S.v.patch)S.v=newVisitor();init3d();render();if(!R)$('panel').insertAdjacentHTML('afterbegin','<p>이 기기에서는 3D(WebGL)를 켤 수 없어요.</p>');requestAnimationFrame(loop)}
+function start(d){if(d&&d.S){({S,Z,left}=d);S.smithFix??=1;if(S.phase=='motion')S.phase='rest';Z=(Z||[]).filter(z=>'car' in z);if(S.phase=='meet'&&!S.v){S.v=newVisitor();S.queue=1}}if(!S.folk){S.folk=[];for(let i=1;i<S.crew;i++)S.folk.push(newFolk(i%PEOPLE.length))}syncCrew();if(S.v&&(!S.v.patch||S.v.home==null))S.v=newVisitor();init3d();render();if(!R)$('panel').insertAdjacentHTML('afterbegin','<p>이 기기에서는 3D(WebGL)를 켤 수 없어요.</p>');requestAnimationFrame(loop)}
 window.claude?.hot?.snapshot(()=>({S,Z,left}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script></body></html>

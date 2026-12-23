@@ -1208,7 +1208,6 @@ function cine(t,dt){const on=S.phase=='intro'&&home;shelter.visible=!!on;snow.vi
  snow.visible=dist>30;scene.fog.near=12;scene.fog.far=60;eye.style.opacity=Math.min(1,dark);
  if(home.mode=='wake'&&T>=WAKE&&home.titled){home={mode:'menu',t:0,cue:0};render()}
  else if(go&&T>=GO){home=null;eyeA=1;shelter.visible=false;firstArrive()}}
-cv.addEventListener('pointerup',()=>{if(S.phase=='intro'&&home&&home.mode!='menu'&&skipReady())skipHome()});
 /* 게임 오버: 급제동 → 좀비 떼 → 탈선 → 열차 안 침투 */
 let crashT=0,crashStep=0,wreck,horde,sparkT=0;
 const T_OUT=1.8,T_FALL=3.6,T_IN=5.6,T_BLACK=9.6,T_END=11;

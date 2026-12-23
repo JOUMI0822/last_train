@@ -201,7 +201,7 @@ function go(ph){S.phase=ph;focus=-1;render()}
 const bestKey=()=>S.endless?'lasttrain-best':'lasttrain-best-story';
 const bestKm=()=>{try{return Math.max(+localStorage.getItem(bestKey())||0,S.km)}catch(e){return S.km}};
 function restart(){home=null;S=fresh();S.folk=[{...newFolk(1),mood:40}];Z=[];room=0;yaw=0;pitch=0;render()}
-function end(t){S.msg=t;Z=[];dropSave();if(!S.endless)try{if(S.km>(+localStorage.getItem(bestKey())||0)){S.newBest=true;localStorage.setItem(bestKey(),S.km)}}catch(e){}if(t.startsWith('🌅')||!R)return go('end');crashT=0;crashStep=0;go('crash')}
+function end(t){S.msg=t;Z=[];dropSave();if(!S.endless)try{if(S.km>(+localStorage.getItem(bestKey())||0)){S.newBest=true;localStorage.setItem(bestKey(),S.km)}}catch(e){}if(t.startsWith('🌅')||!R)return go('end');crashT=0;crashStep=0;crashLit=true;crashDark=0;go('crash')}
 const CHECK={
  cert:['📜 증명서 요구'],
  back:['🔄 뒤돌게 하기','등과 목덜미가 깨끗하다.','옷 등판이 길게 찢어져 있다. 철조망에 걸렸다고 한다.','목덜미에 선명한 잇자국이 있다.'],
@@ -350,7 +350,7 @@ function render(){queueMicrotask(healUI);queueMicrotask(fixUI);const P=S.phase;
  if(['station','depart','dawn','rest'].includes(P))writeSave();
  const sv=P=='intro'&&loadSave();
  if(P=='intro')homeUI(sv);
- if(P=='crash')show(`<p style="color:#ff8a80;font-size:18px"><b>🛑 급제동! 좀비 떼가 열차를 덮친다!</b></p><p>${S.msg}</p>`,[]);
+ if(P=='crash')show(`<p style="color:#ff8a80;font-size:18px"><b>🕯️ 열차가 멈추고, 불이 하나씩 꺼진다…</b></p><p>${S.msg}</p>`,[]);
  if(P=='special')specialUI();
  if(P=='meet'&&act)show(`<p>${S.v.timeout?'⌛ 시간 초과! 방문자가 돌아선다…':ACT_TEXT[act.type]}</p>`,[]);
  else if(P=='meet'){const v=S.v,w=PEOPLE[v.p],n=v.seen.length;
@@ -681,8 +681,8 @@ function buildWindows(){const key=rooms()+JSON.stringify(S.win||{})+JSON.stringi
   box(P,.08,.26,.42,0x6d727c,x+sd*.06,.9,z);box(P,.1,.07,.26,0x0b0d12,x+sd*.06,.9,z);
   if((S.board||{})[k])for(const[y,a]of[[1.45,.12],[1.95,-.1]]){const p=box(P,.07,.16,1.55,0x8a6238,x-sd*.08,y,z);p.rotation.x=a}}}
 /* 선로: 침목과 3m 단위 레일 조각. 탈선하면 일부가 뜯겨 휜다 */
-let track,trackBroken=false;
-function buildTrack(){if(track)scene.remove(track);track=new THREE.Group();scene.add(track);trackBroken=false;
+let track;
+function buildTrack(){if(track)scene.remove(track);track=new THREE.Group();scene.add(track);
  for(let z=-60;z<150;z+=.9)box(track,4.6,.08,.34,0x5a4030,0,-1.11,z).userData.z=z;
  for(const x of[-1.6,1.6])for(let z=-60;z<150;z+=3)box(track,.16,.14,3,0x9aa3b5,x,-1.02,z).userData.z=z}
 /* 낮과 밤의 밝기: 낮에는 환하고, 해질 무렵엔 노을, 밤과 게임 오버는 어둡다 */
@@ -715,8 +715,7 @@ let railPh=0,railT=-1e9,railHit=0;function rattle(t,v=1){v=Math.max(.3,Math.min(
  if(railPh>=1.6){railPh-=1.6;railHit=0}
  if(!still()){if(railHit==0){railHit=1;clunk(false,v)}else if(railHit==1&&railPh>=.42){railHit=2;clunk(true,v)}}
  const hit=a=>railPh>=a&&railPh<a+.14?Math.sin((railPh-a)/.14*Math.PI):0;return still()?0:hit(0)+hit(.42)*.8}
-let tieOff=0;function scrollTrack(dt,spd){if(trackBroken||!track||!spd)return;tieOff=(tieOff+spd*dt)%.9;for(const m of track.children)if(m.geometry.parameters.depth<1)m.position.z=m.userData.z+tieOff}
-function breakTrack(){trackBroken=true;const end=rooms()*LEN;for(const m of track.children){const z=m.userData.z;if(z>-4&&z<end&&Math.random()<.5){m.position.y+=Math.random()*.5;m.position.x+=(Math.random()-.3)*1.2;m.rotation.set((Math.random()-.5)*.5,(Math.random()-.5)*.9,(Math.random()-.5)*.5)}}}
+let tieOff=0;function scrollTrack(dt,spd){if(!track||!spd)return;tieOff=(tieOff+spd*dt)%.9;for(const m of track.children)if(m.geometry.parameters.depth<1)m.position.z=m.userData.z+tieOff}
 let visBase='';let doorL=[],doorO=0,doorS=0;
 function buildTrain(){trainG.clear();lamps=[];doorL=[];for(let i=0;i<rooms();i++){const g=new THREE.Group(),kind=i?S.cars[i-1]:'engine';g.position.z=i*LEN;trainG.add(g);
  const wall={engine:0x5b3a32,green:0x3f5a46,bed:0x454a73,med:0xaab4c2,gun:0x454c58,shop:0x6e5830}[kind];
@@ -1071,7 +1070,7 @@ function draw(t,dt){const w=cv.clientWidth,h=cv.clientHeight,pr=R.getPixelRatio(
  if(flameT>0){flameT-=dt;if(gun()=='shotgun'&&S.phase=='fight')flameSpray(Math.ceil(dt*240))}
  for(const f of[...fx]){f.t-=dt;if(f.glow){const u=Math.max(0,f.t/f.life);f.m.material.opacity=f.o*u;if(f.gr)f.m.scale.multiplyScalar(1+f.gr*dt);if(f.thin){f.m.scale.x=f.m.scale.z=f.thin*(.15+.85*u*u);beamPlace(f)}}if(f.vx!=null){f.vy-=(f.g??7)*dt;if(f.spin){f.m.rotation.x+=f.spin*dt;f.m.rotation.y+=f.spin*.6*dt}f.m.position.x+=f.vx*dt;f.m.position.y+=f.vy*dt;f.m.position.z+=f.vz*dt}if(f.grow){f.m.scale.multiplyScalar(1+dt*2);f.m.position.z+=dt*.15;f.m.position.y+=dt*.05;f.m.material.opacity=f.o*Math.max(0,f.t/1.2)}
   if(f.t<=0){scene.remove(f.m);if(f.own){f.m.geometry.dispose();f.m.material.dispose()}if(f.glow)f.m.material.dispose();fx.splice(fx.indexOf(f),1)}}
- horrorFx(t,dt);scrollTrack(dt,S.phase=='fight'&&!(S.brk&&S.brk.on)?7:S.phase=='depart'?0:0);buildWindows();updStation();winLabel();crash(t,dt);cine(t,dt);meetFx(t,dt);motionFx(t,dt);skyFx(dt);stationFx(t,dt);skipFx();if(!warmed&&S.phase=='intro')warmUp();radar(t);recoilRender()}
+ horrorFx(t,dt);scrollTrack(dt,S.phase=='fight'&&!(S.brk&&S.brk.on)?7:S.phase=='depart'?0:0);buildWindows();updStation();winLabel();crash(t,dt);cine(t,dt);meetFx(t,dt);motionFx(t,dt);skyFx(dt);crashDim();stationFx(t,dt);skipFx();if(!warmed&&S.phase=='intro')warmUp();radar(t);recoilRender()}
 let over,overKey=null;
 function buildOver(){over=document.createElement('div');over.style.cssText='position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;background:#000';$('wrap').append(over)}
 function showOver(a){if(a<=0){over.style.display='none';overKey=null;return}over.style.display='flex';over.style.background=`rgba(0,0,0,${Math.min(1,a)})`;over.style.pointerEvents=a>=1?'auto':'none';
@@ -1208,66 +1207,47 @@ function cine(t,dt){const on=S.phase=='intro'&&home;shelter.visible=!!on;snow.vi
  snow.visible=dist>30;scene.fog.near=12;scene.fog.far=60;eye.style.opacity=Math.min(1,dark);
  if(home.mode=='wake'&&T>=WAKE&&home.titled){home={mode:'menu',t:0,cue:0};render()}
  else if(go&&T>=GO){home=null;eyeA=1;shelter.visible=false;firstArrive()}}
-/* 게임 오버: 급제동 → 좀비 떼 → 탈선 → 열차 안 침투 */
-let crashT=0,crashStep=0,wreck,horde,sparkT=0;
-const T_OUT=1.8,T_FALL=3.6,T_IN=5.6,T_BLACK=9.6,T_END=11;
-function mob(set,x,y,z,tx,ty,tz,at,dur){const m=zombie();m.visible=false;horde.add(m);m.userData.run={set,x,y,z,tx,ty,tz,at,dur,ph:Math.random()*9}}
-function buildHorde(){horde=new THREE.Group();scene.add(horde);const len=rooms()*LEN,R1=Math.random;
- /* 밖: 대부분 카메라 쪽에서 밀어붙인다 */
- for(let i=0,N=Math.min(70,22+rooms()*4);i<N;i++){const sd=i%4?1:-1,z=R1()*len-3,x=sd*(2.4+R1()*1.3);mob('out',sd*(6+R1()*7),-1.15,z+R1()*4-2,x,-1.15,z,R1()*1.6,1+R1())}
- /* 안: 옆으로 누운 열차. 앞에서 기어오고 위쪽 창문에서 떨어진다 */
- for(let i=0;i<9;i++){const x=-4.9+R1()*2,tz=-2+(i/9)*3+R1()*.4;mob('in',x,-.45,-3.5-R1()*2,-4.5+R1()*1.2,-.45-R1()*.5,tz,T_IN+.3+i*.33,1.5)}
- /* 천장(옆으로 누운 열차의 창문): 머리부터 내려와 떨어진다 */
- [0,-2,0,-2,0].forEach((wz,i)=>mob('top',-4.18,0,wz,-4.6+R1()*1.3,-.45,wz+.5+R1()*.6,T_IN+.15+i*.55,1.5))}
-function moveHorde(t){const inside=crashT>=T_IN;for(const m of horde.children){const a=m.userData.run;if(!a)continue;const u=(crashT-a.at)/a.dur,on=(a.set!='out')==inside&&u>0;m.visible=on;if(!on)continue;
-  if(a.set=='top'){if(!a.broke){a.broke=1;glassBreak();for(let n=0;n<16;n++){const g=box(horde,.09,.015,.05,0xffffff,a.x+Math.random()-.5,3.35,a.z+Math.random()-.5);g.material=crack;fx.push({m:g,t:.8,vx:Math.random()*2-1,vy:-Math.random()*2,vz:Math.random()*2-1})}}
-   const arms=m.children.slice(-2);
-   if(u<.55){const k=u/.55;m.position.set(a.x+Math.sin(t/90+a.ph)*.07,5.4-k*1.2,a.z);m.rotation.set(0,0,Math.PI+Math.sin(t/160+a.ph)*.18);arms[0].rotation.x=Math.PI/2+Math.sin(t/80)*.8;arms[1].rotation.x=Math.PI/2-Math.sin(t/80)*.8}
-   else{const k=Math.min(1,(u-.55)/.45),f=Math.min(1,k*1.8);m.position.set(a.x+(a.tx-a.x)*k,4.2+(a.ty-4.2)*f*f,a.z+(a.tz-a.z)*k);m.rotation.set(0,Math.atan2(cam.position.x-m.position.x,cam.position.z-m.position.z),Math.PI*(1-f)+Math.sin(t/150+a.ph)*.12);arms[0].rotation.x=Math.PI/2+Math.sin(t/120+a.ph)*.5;arms[1].rotation.x=Math.PI/2-Math.sin(t/120+a.ph)*.5}
-   continue}
-  const k=Math.min(1,u);m.position.set(a.x+(a.tx-a.x)*k,a.y+(a.ty-a.y)*(a.y>0?k*k:k),a.z+(a.tz-a.z)*k);
-  if(a.set=='in'){m.lookAt(cam.position.x,m.position.y,cam.position.z);m.rotateX(k*.25)}else m.rotation.set(0,m.position.x>0?-Math.PI/2:Math.PI/2,0);
-  m.position.y+=Math.abs(Math.sin(t/110+a.ph))*.09;m.rotateZ(Math.sin(t/150+a.ph)*.12);
-  const arms=m.children.slice(-2);arms[0].rotation.x=Math.PI/2+Math.sin(t/120+a.ph)*.5;arms[1].rotation.x=Math.PI/2-Math.sin(t/120+a.ph)*.5}}
+/* 게임 오버: 급정거 → 먼 칸부터 불이 하나씩 꺼진다 → 깜빡일 때마다 좀비가 다가온다 → 암전 */
+let crashT=0,crashStep=0,horde,crashLit=true,crashDark=0;
+const T_STOP=1.7,T_OFF=2.9,T_FLICK=5.3,T_BURST=8.6,T_BLACK=9.3,T_END=10.6;
+/* 마지막 전등이 꺼져 있는 구간 [시작, 끝]. 한 번 꺼질 때마다 한 걸음씩 가까워진다 */
+const BLINKS=[[5.3,5.65],[6.2,6.55],[7.05,7.4],[7.85,8.15]];
+/* 긴 쪽 복도를 바라본다 (1: 뒤칸, -1: 기관실) */
+const crashDir=()=>rooms()-1-room>=room?1:-1;
+function buildHorde(){horde=new THREE.Group();scene.add(horde);const eye=new THREE.MeshBasicMaterial({color:0xff2a1c,fog:false});
+ for(let i=0;i<9;i++){const m=zombie(),row=Math.floor(i/3);for(const x of[-.1,.1]){const e=ball(m,.04,0xff2a1c,x,1.76,.215);e.material=eye}
+  /* 팔은 마지막 두 자식이라는 약속을 지킨다 */
+  const n=m.children.length,arms=m.children.splice(n-4,2);m.children.push(...arms);
+  m.userData.run={x:(i%3-1)*.62+(row%2?.2:0),back:row*.85+Math.random()*.3+(i%3==1?0:.35),ph:Math.random()*9};m.visible=false;horde.add(m)}}
+function moveHorde(t,d){const dir=crashDir(),z0=cam.position.z;for(const m of horde.children){const a=m.userData.run,far=d+a.back,wide=Math.min(1,.45+Math.max(0,2.4-far)*.4);m.visible=true;
+  m.position.set(a.x*wide,-.05+Math.abs(Math.sin(t/170+a.ph))*.05,z0+dir*far);m.rotation.set(0,dir>0?Math.PI:0,Math.sin(t/230+a.ph)*.12);
+  const arms=m.children.slice(-2);arms[0].rotation.x=Math.PI/2+Math.sin(t/140+a.ph)*.4;arms[1].rotation.x=Math.PI/2-Math.sin(t/140+a.ph)*.4}}
+/* 전등이 꺼지면 바깥 빛도 함께 줄여 복도를 캄캄하게 만든다 */
+function crashDim(){if(S.phase!='crash')return;const k=Math.min(1,Math.max(0,(crashT-T_OFF)/2)),q=crashLit?1-.45*k:.16;hemi.intensity*=q;moon.intensity*=q}
 function crash(t,dt){const P=S.phase;
- if(P!='crash'&&P!='end'||S.msg.startsWith('🌅')){showOver(0);if(horde){scene.remove(horde);horde=null}if(trackBroken)buildTrack();if(wreck){scene.add(trainG,winG);scene.remove(wreck);wreck=null;builtKey=winKey=null}scene.fog.near=7;scene.fog.far=38;return}
+ if(P!='crash'&&P!='end'||S.msg.startsWith('🌅')){showOver(0);if(horde){scene.remove(horde);horde=null;builtKey=null;scene.fog.near=7;scene.fog.far=38}return}
  crashT=P=='end'?T_END:crashT+dt;gunG.visible=false;cross.style.display='none';if(!horde)buildHorde();
- /* 1. 급제동: 몸이 앞으로 쏠리고 불꽃이 튄다 */
- if(crashT<T_OUT){if(!crashStep){crashStep=1;sfx(3800,1.6,.9);sfx(160,1.4,1)}
-  const k=Math.min(1,crashT/.45),lurch=Math.sin(k*Math.PI/2)*.9-Math.max(0,crashT-.7)*.35,q=Math.max(.25,1-crashT*.6);
-  cam.position.set(Math.sin(t/23)*.09*q,1.65+Math.sin(t/31)*.08*q,camZ-lurch);cam.rotation.set(-Math.sin(Math.min(1,crashT/.9)*Math.PI)*.32,0,Math.sin(t/41)*.05*q);
-  sparkT-=dt;if(sparkT<=0){sparkT=.05;for(const x of[-2.2,2.2]){const m=box(scene,.05,.05,.16,0xffb23d,x,.9+Math.random()*.7,cam.position.z-1-Math.random()*5);m.material=shine;fx.push({m,t:.4,vx:x*Math.random(),vy:Math.random()*3,vz:3+Math.random()*4})}}
-  veil.style.opacity=.3+.3*Math.sin(crashT*9);moveHorde(t);return}
- if(!wreck){const n=rooms();wreck=new THREE.Group();const sun=new THREE.DirectionalLight(0xfff2dd,.8);sun.position.set(10,6,4);wreck.add(sun);scene.add(wreck);
-  for(let c=0;c<n;c++)for(const off of[-2,0,2])(S.win||(S.win={}))[wkey(c,1,off)]=0;S.board={};
-  buildTrain();buildWindows();
-  const cars=[];for(let i=0;i<n;i++){const piv=new THREE.Group(),body=new THREE.Group();piv.position.set(-2,-.5,0);body.position.set(2,.5,0);piv.add(body);wreck.add(piv);cars.push(body)}
-  [...trainG.children].forEach((o,k)=>cars[k<n?k:spot(o.userData.i).r].add(o));
-  for(const o of[...winG.children])cars[Math.max(0,Math.min(n-1,Math.round(o.position.z/LEN)))].add(o);
-  for(let i=0;i<n;i++){const body=cars[i];for(const x of[-1.6,1.6])for(const z of[-1.9,1.9]){const w=rod(body,.45,.25,0x777f8e,x,-.55,i*LEN+z);w.rotation.z=Math.PI/2}box(body,3.6,.3,LEN-.4,0x8a3a33,0,-.25,i*LEN);for(const z of[-1.9,1.9])box(body,3.4,.12,.3,0xc9a24b,0,-.45,i*LEN+z);for(const x of[-1.6,1.6])for(const z of[-1.9,1.9])ball(body,.14,0xc9a24b,x*1.1,-.55,i*LEN+z)}
-  box(cars[0],3,1.6,1.4,0x9c3b35,0,.8,-3.8);rod(cars[0],.3,1.1,0x1c1c22,0,2.1,-3.8);wreck.userData.cars=cars;wreck.userData.hit=0}
- /* 2~3. 좀비가 밀어붙여 흔들리다가 넘어간다 */
- /* 기관실부터 뒤칸으로 도미노처럼 차례로 넘어간다 (마지막 칸도 T_IN 전에 눕는다) */
- const n=rooms(),gap=n>1?Math.min(.3,.75/(n-1)):0,p=Math.min(1,Math.max(0,(crashT-T_FALL)/1.2));
- wreck.userData.cars.forEach((body,i)=>{const s0=T_FALL+i*gap,q=Math.min(1,Math.max(0,(crashT-s0)/1.2));
-  body.parent.rotation.z=Math.PI/2*q*q+(q>=1?Math.sin(crashT*18)*.06*Math.max(0,1-(crashT-s0-1.2)*2):q==0?Math.sin(t/70+i*.7)*.09*Math.max(0,(crashT-T_OUT)/(T_FALL-T_OUT)):0);
-  if(q>=1&&i>0&&i==wreck.userData.hit+1){wreck.userData.hit=i;sfx(300,.5,.6);for(let k=0;k<14;k++){const m=box(scene,.22,.22,.22,k%3?0xeaf2ff:0x5a4636,-1-Math.random()*2,0,i*LEN+Math.random()*LEN-3);fx.push({m,t:1.2,vx:Math.random()*5-2,vy:2+Math.random()*4,vz:Math.random()*4-2})}}});
- if(p>0&&!trackBroken)breakTrack();
- if(p>=1&&crashStep<2){crashStep=2;sfx(350,1.8,1);for(let i=0;i<60;i++){const m=box(scene,.22,.22,.22,i%3?0xeaf2ff:0x5a4636,-1+Math.random()*3,0,Math.random()*LEN*2-3);fx.push({m,t:1.6,vx:Math.random()*5-1,vy:2+Math.random()*5,vz:Math.random()*4-2})}}
- if(crashT<T_IN){const mid=(rooms()-1)*LEN/2-1,far=12+rooms()*3.2,shake=crashStep==2?Math.max(0,T_FALL+2-crashT)*.3:0;
-  cam.fov=60;cam.updateProjectionMatrix();if(rooms()<=3){cam.position.set(far+Math.sin(t/17)*shake,4.5+Math.sin(t/23)*shake,mid+4);cam.lookAt(-2,1,mid);scene.fog.near=far;scene.fog.far=far+40}
-  else{cam.position.set(13+Math.sin(t/17)*shake,7.5+Math.sin(t/23)*shake,-17);cam.lookAt(-3,0,Math.min(16,rooms()*2.2));scene.fog.near=35;scene.fog.far=60+rooms()*6}
- veil.style.opacity=Math.max(0,.5-(crashT-T_OUT)*.5);moveHorde(t)}
- /* 4. 쓰러진 관리자 시점: 좀비들이 쏟아져 들어온다 */
- else{if(crashStep<3){crashStep=3;sfx(2600,.5,1);sfx(130,2,1);const l=new THREE.PointLight(0xff5040,1.1,8);l.position.set(-3.8,1.8,.5);horde.add(l)}
-  wreck.traverse(c=>{if(c.userData.i!=null)c.visible=false});for(const d of doorL)d.visible=false;
-  const q=Math.max(0,1-(crashT-T_IN)),j=Math.sin(t/29)*.03;
-  cam.fov=72;cam.updateProjectionMatrix();cam.position.set(-3.9+j*q,.55+j,2.4);cam.lookAt(-3.9,1.55,-1);cam.rotateZ(.22);
-  scene.fog.near=3;scene.fog.far=16;moveHorde(t);
-  if(crashT>T_IN+1&&Math.random()<dt*2.5)groan(.5);
-  veil.style.opacity=Math.max(q,Math.min(.85,(crashT-T_IN-2.8)*.35))}
- showOver(crashT-T_BLACK);
- if(P=='crash'&&crashT>T_END)go('end')}
+ const T=crashT,c=x=>Math.min(1,Math.max(0,x)),ease=x=>{x=c(x);return x*x*(3-2*x)},dir=crashDir(),n=rooms();
+ /* 1. 급정거: 몸이 앞으로 쏠렸다가 돌아온다. 2. 천천히 복도 쪽으로 고개를 돌린다 */
+ if(!crashStep){crashStep=1;sfx(3800,1.6,.9);sfx(160,1.4,1)}
+ const home=room*LEN-dir*1.7,k=ease((T-T_STOP)/1.1),lurch=T<T_STOP?Math.sin(c(T/.45)*Math.PI/2)*.7*(1-ease((T-.7)/1)):0,q=Math.max(0,1-T/T_STOP),br=Math.sin(t/520)*.012;
+ cam.position.set(Math.sin(t/23)*.07*q,1.65+br+Math.sin(t/31)*.06*q,camZ+(home-camZ)*k-lurch);
+ const y0=Math.atan2(Math.sin(viewYaw),Math.cos(viewYaw)),y1=dir>0?(y0<0?-Math.PI:Math.PI):0;cam.rotation.set(-Math.sin(c(T/.9)*Math.PI)*.25,y0+(y1-y0)*k,Math.sin(t/41)*.04*q+br*.6);
+ /* 3. 먼 칸부터 내 칸 쪽으로 불이 꺼진다. 불이 꺼진 칸의 동료는 보이지 않는다 */
+ const order=[...Array(n).keys()].filter(i=>i!=room).sort((a,b)=>Math.abs(b-room)-Math.abs(a-room)),gap=order.length?(T_FLICK-.5-T_OFF)/order.length:0;
+ const off=new Set(order.filter((i,j)=>T>=T_OFF+j*gap));if(off.size>crashDark){crashDark=off.size;sfx(260,.35,.8);sfx(1800,.08,.4)}
+ /* 4. 내 칸의 불이 깜빡인다. 꺼질 때마다 좀비가 가까워진다 */
+ const cut=BLINKS.filter(b=>T>=b[0]).length,dark=T>=T_BURST||BLINKS.some(b=>T>=b[0]&&T<b[1]);
+ if(dark==crashLit){crashLit=!dark;if(T<T_BURST){sfx(dark?300:2200,.12,.5);if(dark)groan(.3+cut*.12)}}
+ for(const o of lamps)if(off.has(o.car)||o.car==room&&dark)o.l.intensity=0;else if(o.car==room&&T>T_FLICK)o.l.intensity=o.base*.8;
+ for(const m of trainG.children)if(m.userData.i!=null){const r=spot(m.userData.i).r;if(off.has(r)||r==room&&cut)m.visible=false}
+ const reach=n>1?6.4:3.6,step=[1,.68,.42,.24][Math.max(0,cut-1)];
+ if(cut)moveHorde(t,T>=T_BURST?reach*.24-(reach*.24-.35)*ease((T-T_BURST)/.6):reach*step);
+ if(T>=T_BURST&&crashStep<2){crashStep=2;glassBreak();sfx(130,1.6,1);groan(.9,48,1.4);groan(.8,70,1.1)}
+ cam.fov=70-ease((T-T_FLICK)/3.3)*12;cam.updateProjectionMatrix();scene.fog.near=3;scene.fog.far=n>1?20:16;
+ veil.style.opacity=T<T_STOP?.25*q:ease((T-T_FLICK)/3)*.6;
+ showOver((T-T_BLACK)*2);
+ if(P=='crash'&&T>T_END)go('end')}
 let slowN=0,slowSum=0;
 function autoRes(ms){if(!R||home&&home.mode!='menu'||document.hidden||!(ms>0)||ms>250)return;slowSum+=ms;if(++slowN<90)return;const avg=slowSum/slowN;slowN=slowSum=0;const pr=R.getPixelRatio();
  if(avg>28&&pr>.75)R.setPixelRatio(Math.max(.75,pr>1?1:pr-.25))}

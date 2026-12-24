@@ -248,8 +248,8 @@ const certC=new Map();function certCanvas(c){const key=JSON.stringify(c);if(cert
  for(let i=0;i<3;i++){const X=r()*W,Y=r()*H,R=50+r()*80,g=x.createRadialGradient(X,Y,R*.7,X,Y,R);g.addColorStop(0,'rgba(120,88,40,.05)');g.addColorStop(.86,'rgba(120,88,40,.17)');g.addColorStop(1,'rgba(120,88,40,0)');x.fillStyle=g;x.fillRect(X-R,Y-R,R*2,R*2)}
  {const g=x.createRadialGradient(W/2,H/2,H*.45,W/2,H/2,W*.62);g.addColorStop(0,'rgba(90,62,24,0)');g.addColorStop(1,'rgba(90,62,24,.42)');x.fillStyle=g;x.fillRect(0,0,W,H)}
  x.globalCompositeOperation='destination-out';for(let i=0;i<150;i++){const a=r()*4|0,q=r(),R=1.5+r()**4*14;x.beginPath();x.arc(a<2?q*W:a==2?0:W,a<2?a*H:q*H,R,0,7);x.fill()}x.globalCompositeOperation='source-over';certC.set(key,cv);return cv}
-const certTX=new Map();function certTex(c){const k=JSON.stringify(c);if(!certTX.has(k)){const t=new THREE.CanvasTexture(certCanvas(c));t.anisotropy=4;certTX.set(k,t)}return certTX.get(k)}
-const certHTML=c=>c.lost?'<p style="margin:4px 0">📜 "증명서요? …눈보라 속에서 잃어버렸어요."</p>':`<img src="${certCanvas(c).toDataURL()}" alt="통행 증명서" onclick="bigCert(this)" style="display:block;width:100%;max-width:440px;margin:8px auto;cursor:zoom-in;filter:drop-shadow(0 5px 12px #000a)"><p style="font-size:13px;opacity:.75;margin:0">누르면 크게 보인다. 진짜 기준: 파란 눈꽃 도장 · 남부선 관리국 · 30일 이내 · 말한 직업, 출신과 일치 · 사진 속 얼굴과 옷, 등의 덧댄 천이 본인과 같음</p>`;
+const certTX=new Map();function certTex(c){const k=JSON.stringify(c);if(!certTX.has(k)){const t=new THREE.CanvasTexture(certCanvas(c));t.anisotropy=4;t.encoding=THREE.sRGBEncoding;certTX.set(k,t)}return certTX.get(k)}
+const certHTML=c=>c.lost?'<p style="margin:4px 0">📜 "증명서요? …눈보라 속에서 잃어버렸어요."</p>':`<img src="${certCanvas(c).toDataURL()}" alt="통행 증명서" onclick="bigCert(this)" style="display:block;width:100%;max-width:440px;margin:8px auto;cursor:zoom-in;filter:drop-shadow(0 5px 12px #000a)"><p style="font-size:13px;opacity:.75;margin:0">누르면 크게 보인다. 진짜 기준: 파란 눈꽃 도장 · 남부선 관리국 · 30일 이내 · 말한 직업, 출신과 일치 · 사진 속 얼굴과 옷이 본인과 같음</p>`;
 function bigCert(i){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;background:#000d;overflow:auto;display:flex;cursor:zoom-out';const m=new Image();m.src=i.src;m.alt=i.alt;m.style.cssText='margin:auto;width:min(1000px,max(100%,620px));flex:none';d.append(m);d.onclick=()=>d.remove();document.body.append(d);d.scrollLeft=(d.scrollWidth-d.clientWidth)/2}
 /* 문 앞에서 화면을 누르면 그 자리를 당겨 본다. 당긴 채로 끌면 둘러본다 */
 const lens={on:false,k:0,yaw:0,pit:0,v:null};
@@ -422,7 +422,7 @@ function render(){queueMicrotask(healUI);queueMicrotask(fixUI);const P=S.phase;
  if(P=='special')specialUI();
  if(P=='meet'&&act)show(`<p>${S.v.timeout?'⌛ 시간 초과! 방문자가 돌아선다…':ACT_TEXT[act.type]}</p>`,[]);
  else if(P=='meet'){const v=S.v,w=PEOPLE[v.p],n=v.seen.length;
-  show(`<p>${S.msg}</p><p><b>똑, 똑.</b> "${w[0]}입니다. 제발 열어주세요."<br>단서는 <b>${Math.max(0,tries()-n)}번</b> 더 확인할 수 있다.</p>`+v.seen.map(k=>k=='cert'?certHTML(v.cert):k=='skill'?`<p style="margin:4px 0">🧰 특기가 뭐지?: ${v.r.skill==3?'"특기… 특기… 특… 문. 열어. 주세요." (실력 ?)':v.r.skill==2?`"어… 그게… 이것저것 다 해요. 뭐든요." (실력 ${stars(v.g||3)})`:`"${TRAIT[v.p].split('.')[0]}." ${SKILL_SAY[(v.g||3)-1]} (실력 ${stars(v.g||3)})`}</p>`:k=='back'?'<p style="margin:4px 0">🔄 뒤돌게 하기: 뒤돌아섰다. 등과 목덜미를 직접 살펴보자. <span style="opacity:.7">(화면을 누르면 확대, 끌면 둘러보기)</span></p>':`<p style="margin:4px 0">${CHECK[k][0]}: ${askSay(v)}</p>`).join(''),[
+  show(`<p>${S.msg}</p><p><b>똑, 똑.</b> "${w[0]}입니다. 제발 열어주세요."<br>단서는 <b>${Math.max(0,tries()-n)}번</b> 더 확인할 수 있다.</p>`+v.seen.map(k=>k=='cert'?giving(v)?'<p style="margin:4px 0">📜 증명서를 건네받는 중…</p>':certHTML(v.cert):k=='skill'?`<p style="margin:4px 0">🧰 특기가 뭐지?: ${v.r.skill==3?'"특기… 특기… 특… 문. 열어. 주세요." (실력 ?)':v.r.skill==2?`"어… 그게… 이것저것 다 해요. 뭐든요." (실력 ${stars(v.g||3)})`:`"${TRAIT[v.p].split('.')[0]}." ${SKILL_SAY[(v.g||3)-1]} (실력 ${stars(v.g||3)})`}</p>`:k=='back'?'<p style="margin:4px 0">🔄 뒤돌게 하기: 뒤돌아섰다. 등과 목덜미를 직접 살펴보자. <span style="opacity:.7">(화면을 누르면 확대, 끌면 둘러보기)</span></p>':`<p style="margin:4px 0">${CHECK[k][0]}: ${askSay(v)}</p>`).join(''),[
   ...Object.keys(CHECK).map(k=>[CHECK[k][0],()=>{v.seen.push(k);yaw=0;pitch=0;if(k=='back'){lens.on=true;lens.yaw=0;lens.pit=-.1}else lens.on=false;render()},n>=tries()||v.seen.includes(k)]),
   [S.crew>=cap()?'🚪 자리 없음':'🔓 문을 연다',()=>startAct('open'),S.crew>=cap()],['🔒 돌려보낸다',()=>startAct('reject')],
   ['🔫 쏜다',()=>startAct('shoot'),false,()=>{aim=true;sfx(900,.12,.6)}]])}
@@ -510,6 +510,27 @@ function motionFx(t,dt){if(S.phase!='motion'||!motion){if(mG){scene.remove(mG);m
  if(T>=dur)endMotion()}
 /* 문 앞 연출: 조준·발사, 들어오기, 돌아서기 */
 let aimK=0,turnK=0;
+/* ---------- 증명서 제출 ----------
+   방문자가 문 앞까지 다가와 창 아래 투입구로 증명서를 밀어 넣고 물러난다. 나는 받아서 창턱에 세워 둔다.
+   뒤돌아 있으면 뒤로 물러나 등 뒤로 건넨다 */
+let paper=null,subV=null,subT=0;const SUB_END=3.2;
+const giving=v=>!!R&&dataReady&&!still()&&!v.cert.lost&&!v.gvn;
+function submitFx(dt){const v=S.phase=='meet'&&S.v,on=v&&v.seen.includes('cert')&&!v.cert.lost;
+ if(!on||act){if(paper)paper.visible=false;if(!on)subV=null;return}
+ if(subV!==v){subV=v;subT=giving(v)?0:99;if(subT){v.gvn=1}}
+ const T0=subT;subT+=dt;const T=subT;if(!paper){paper=new THREE.Mesh(new THREE.PlaneGeometry(.245,.178),lamb({color:0xc4c0b8,side:THREE.DoubleSide,roughness:.9}));paper.rotation.order='YXZ';paper.castShadow=true;scene.add(paper)}
+ const tx=certTex(v.cert);if(paper.material.map!==tx){paper.material.map=tx;paper.material.needsUpdate=true}
+ const cue=a=>T0<a&&T>=a;if(cue(1.6)){sfx(520,.12,.5);sfx(1900,.1,.25)}if(cue(2.1))sfx(2600,.16,.3);if(cue(2.95))sfx(300,.08,.3);
+ const vp=visG.children[0],REST=HV([1.975,1.332,.24]);let P=REST.clone(),ry=-Math.PI/2,rx=-.2,rz=.03;
+ if(vp&&vp.userData.body&&T<5.5){const near=sst(0,.85,T)*(1-sst(2.4,3.5,T)),arm=sst(.45,.95,T)*(1-sst(1.9,2.4,T)),up=1-sst(1.3,1.65,T),back=facingBack(v),s=back?'R':'L',u=vp.userData;vp.position.x-=1.72*near;
+  if(arm>0){const m=(a,b)=>a.map((q,i)=>mixv(q,b[i],arm));u.hold={s,ua:m([.04,0,0],back?[mixv(.85,1.2,up),0,mixv(.05,-.12,up)]:[mixv(-.86,-1.12,up),0,mixv(-.04,-.2,up)]),fa:m([-.2,0,0],back?[-.05,0,0]:[mixv(-.34,-.62,up),0,mixv(-.05,-.12,up)]),sub:1}}else if(u.hold&&u.hold.sub)u.hold=null;
+  if(T<2.15){vp.updateMatrixWorld(true);const h=u.body.userData.bone['fi'+s].getWorldPosition(HV([0,0,0])),q=sst(1.45,1.8,T);h.x-=.06;h.y+=.05;P=h.lerp(HV([2.02,1.03,0]),q);P.lerp(HV([1.8,.98,.06]),sst(1.8,2.15,T));rx=mixv(-.12,-1.45,q);rz=0}}
+ /* 받은 증명서를 내 손으로 들어 창턱에 기대 세운다 */
+ const get=sst(2.1,2.9,T);if(T>=2.15&&T<2.95){P=HV([1.8,.95,.12]).lerp(REST,get);P.x-=.1*Math.sin(get*Math.PI);rx=mixv(-1.1,-.2,get);rz=mixv(.12,.03,get)}
+ paper.visible=T>.5;paper.position.copy(P);paper.rotation.set(rx,ry,rz);
+ if(shutter)shutter.position.z=Math.max(shutter.position.z,.38*sst(1.35,1.6,T)*(1-sst(2.1,2.35,T)));
+ if(T>2&&T<3.7&&hand){const out=sst(3.05,3.6,T);hand.visible=true;const w=P.clone().add(HV([.04,-.07,.25])).lerp(HV([1.62,.7,.42]),out),c=1-sst(2.9,3.1,T);solveArm(hand.children[0],{w,f:HV([.03,.38,-.92]),n:HV([-1,.12,.02]),c:[.25+.3*c,.05+.3*c,.05+.34*c,.08+.36*c,.1+.4*c]},HV([1.3,.98,.42]),HV([-.1,-1,.5]))}
+ if(T0<SUB_END&&T>=SUB_END&&!v.gvn){v.gvn=1;render()}}
 function meetFx(t,dt){if(S.phase!='meet'){act=null;aim=false;aimK=0;gunG.rotation.y=0;turnK=0;return}
  aimK+=((aim?1:0)-aimK)*Math.min(1,dt*6);if(shutter)shutter.position.z=aimK*.38;
  const vp=visG.children[0];if(aimK>.02){cam.position.x+=(1.2-cam.position.x)*aimK;cam.position.y=1.65-.35*aimK;cam.rotation.x+=(-.12-cam.rotation.x)*aimK;
@@ -700,7 +721,6 @@ function person(w,v,kit){const g=new THREE.Group(),who=PEOPLE.findIndex(q=>q[0]=
  puppet(g,()=>livePerson(g,b,open));
  if(v&&MARKS[v.r.back]&&(!markBack(v)||v.seen.includes('back'))){const m=v.r.back,[bn,side,X,Y,z]=MARK_AT[v.mark||0]||MARK_AT[0],A=b[bn].userData.at,arm=/^[uf]a/.test(bn),E=arm?b[(bn[0]=='u'?'fa':'ha')+bn[2]].userData.at:null;
   decal(s,bn,'mark'+m,x=>x.drawImage(markArt(m),0,0),arm?(A[0]+E[0])/2:X,arm?A[1]+(E[1]-A[1])*.5:(bn=='chest'?b.neck.userData.at[1]:A[1])+Y,z,z,side)}
- if(v&&v.seen.includes('cert')&&!v.cert.lost){/* 뒤돌아 있으면 등 뒤로 내민다 */const back=facingBack(v);hold(g,back?'R':'L',back?[.62,0,.0]:[-.42,0,.1],back?[-.12,0,0]:[-1.35,0,-.1],p=>{const m=new THREE.Mesh(cached('cert',()=>new THREE.PlaneGeometry(.29,.21,6,1)),lamb({map:certTex(v.cert),side:THREE.DoubleSide,roughness:.9}));m.position.copy(p);if(back){m.rotation.set(-.25,Math.PI,.06);m.position.z-=.07}else{m.rotation.set(-.12,-.1,.05);m.position.z+=.05;m.position.y+=.05}return m})}
  return g}
 /* 손에 물건을 쥐인다: 팔 자세를 잡은 뒤, 손 자리에 만든 물건을 손뼈에 붙인다 */
 function hold(g,S,ua,fa,make){const s=g.userData.body,b=s.userData.bone;b['ua'+S].rotation.set(...ua);b['fa'+S].rotation.set(...fa);s.updateWorldMatrix(true,true);const p=s.worldToLocal(b['fi'+S].getWorldPosition(new THREE.Vector3())),o=make(p);s.add(o);s.updateWorldMatrix(true,true);b['ha'+S].attach(o);o.traverse(m=>m.castShadow=true);g.userData.hold={s:S,ua,fa};return o}
@@ -1567,7 +1587,7 @@ function draw(t,dt){clockT=t;const w=cv.clientWidth,h=cv.clientHeight,pr=R.getPi
  if(flameT>0){flameT-=dt;if(gun()=='shotgun'&&S.phase=='fight')flameSpray(Math.ceil(dt*240))}
  for(const f of[...fx]){f.t-=dt;if(f.glow){const u=Math.max(0,f.t/f.life);f.m.material.opacity=f.o*u;if(f.gr)f.m.scale.multiplyScalar(1+f.gr*dt);if(f.thin){f.m.scale.x=f.m.scale.z=f.thin*(.15+.85*u*u);beamPlace(f)}}if(f.vx!=null){f.vy-=(f.g??7)*dt;if(f.spin){f.m.rotation.x+=f.spin*dt;f.m.rotation.y+=f.spin*.6*dt}f.m.position.x+=f.vx*dt;f.m.position.y+=f.vy*dt;f.m.position.z+=f.vz*dt}if(f.grow){f.m.scale.multiplyScalar(1+dt*2);f.m.position.z+=dt*.15;f.m.position.y+=dt*.05;f.m.material.opacity=f.o*Math.max(0,f.t/1.2)}
   if(f.t<=0){scene.remove(f.m);if(f.own){f.m.geometry.dispose();f.m.material.dispose()}if(f.glow)f.m.material.dispose();fx.splice(fx.indexOf(f),1)}}
- horrorFx(t,dt);scrollTrack(dt,S.phase=='fight'&&!(S.brk&&S.brk.on)?7:S.phase=='depart'?0:0);buildWindows();updStation();winLabel();crash(t,dt);cine(t,dt);meetFx(t,dt);lensFx(dt);motionFx(t,dt);skyFx(dt);crashDim();stationFx(t,dt);skipFx();if(!warmed&&S.phase=='intro')warmUp();radar(t);sunShadow();recoilRender()}
+ horrorFx(t,dt);scrollTrack(dt,S.phase=='fight'&&!(S.brk&&S.brk.on)?7:S.phase=='depart'?0:0);buildWindows();updStation();winLabel();crash(t,dt);cine(t,dt);meetFx(t,dt);submitFx(dt);lensFx(dt);motionFx(t,dt);skyFx(dt);crashDim();stationFx(t,dt);skipFx();if(!warmed&&S.phase=='intro')warmUp();radar(t);sunShadow();recoilRender()}
 let shadeN=0,castKey='';
 function sunShadow(){moon.target.position.set(0,1,cam.position.z);moon.position.set(SUN[0],SUN[1]+1,SUN[2]+cam.position.z);const k=builtKey+winKey;if(k!==castKey){castKey=k;for(const g of[trainG,winG])g.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh)m.castShadow=!m.material.transparent&&!m.material.isMeshBasicMaterial})}if(shadeN++%3==0)R.shadowMap.needsUpdate=true}
 let over,overKey=null;

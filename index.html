@@ -743,7 +743,7 @@ function bossMesh(){const g=new THREE.Group(),s=makeBody('boss',{glow:[8,.8,.2]}
    el 팔꿈치, w 손목, f 손가락 방향, n 손바닥이 보는 방향, curl 손가락을 굽힌 정도 [엄지, 검지, 중지, 약지, 새끼] */
 function realArm(p,left,size=1){const m=makeBody('arm');m.frustumCulled=false;m.castShadow=false;m.scale.set(left?-size:size,size,size);p.add(m);m.userData.left=left;m.userData.size=size;return m}
 /* 어깨가 화면 밖에 있을 만큼 멀면 윗소매를 이어 붙인다 */
-function longSleeve(m){const x=add(m,cached('ext',()=>{const g=new THREE.CylinderGeometry(.09,.087,1,24,20,true),P=g.attributes.position;for(let i=0;i<P.count;i++){const a=Math.atan2(P.getX(i),P.getZ(i)),y=P.getY(i),k=1+.05*Math.sin(y*46+a*2)+.03*Math.sin(y*90+a*5);P.setX(i,P.getX(i)*k);P.setZ(i,P.getZ(i)*k)}g.computeVertexNormals();return g}),0,0,0,0);x.material=cloth(0x414b5c);x.frustumCulled=false;m.userData.ext=x;return m}
+function longSleeve(m){const x=add(m,cached('ext',()=>{const g=new THREE.CylinderGeometry(.082,.09,1,24,20,true),P=g.attributes.position;for(let i=0;i<P.count;i++){const a=Math.atan2(P.getX(i),P.getZ(i)),y=P.getY(i),k=1+.05*Math.sin(y*46+a*2)+.03*Math.sin(y*90+a*5);P.setX(i,P.getX(i)*k);P.setZ(i,P.getZ(i)*k)}g.computeVertexNormals();return g}),0,0,0,0);x.material=cloth(0x262d3a);x.frustumCulled=false;m.userData.ext=x;return m}
 const basisQ=(()=>{const a=new THREE.Matrix4(),x=new THREE.Vector3(),z=new THREE.Vector3();return(f,n)=>{x.crossVectors(f,n).normalize();z.crossVectors(x,f).normalize();a.makeBasis(x,f,z);return new THREE.Quaternion().setFromRotationMatrix(a)}})();
 function poseArm(m,sh,el,w,f,n,curl=[0,0,0,0,0]){const b=m.userData.bone,D=window.BODIES.arm,V=a=>new THREE.Vector3(...a),fix=v=>{v=v.clone();if(m.userData.left)v.x*=-1;return v},at=k=>V(b[k].userData.at),k=1/m.userData.size;sh=fix(sh).multiplyScalar(k);el=fix(el).multiplyScalar(k);w=fix(w).multiplyScalar(k);f=fix(f).normalize();n=fix(n).normalize();
  const f0=V(D.f),n0=V(D.pn),d1=at('ha').sub(at('fa')),d2=at('fa').sub(at('ua')),L1=d1.clone().normalize(),L2=d2.clone().normalize(),Q=(d,dir,nn)=>basisQ(dir,nn).multiply(basisQ(d,n0).invert());
@@ -1235,7 +1235,7 @@ function buildTrain(){trainG.clear();lamps=[];doorL=[];for(let i=0;i<rooms();i++
  S.folk.forEach((f,i)=>{const q=spot(i),p=person(PEOPLE[f.p]);p.scale.setScalar(.85);p.position.set(q.x,0,q.z);p.rotation.y=Math.atan2(-q.x,1.1);p.userData.i=i;dressCrew(p,f);trainG.add(p)})}
 /* 바늘 계기: 쇠 테두리, 눈금판, 유리 */
 let dialM;function gauge(p,x){const g=new THREE.Group();g.position.set(x,1.085,-2.74);g.rotation.x=-.3;p.add(g);{const f=slab(g,.12,.12,.05,GM.park(),0,-.15,-.02);f.rotation.x=.3}const r=add(g,cached('gz',()=>new THREE.CylinderGeometry(.14,.15,.06,40).rotateX(Math.PI/2)),0x23272f,0,0,0);r.receiveShadow=true;add(g,cached('gr',()=>new THREE.TorusGeometry(.137,.012,10,44)),0x9aa0aa,0,0,.03);
- dialM=dialM||lamb({map:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d');q.fillStyle='#cfc8b0';q.fillRect(0,0,256,256);for(let i=0;i<700;i++){q.fillStyle=`rgba(90,70,40,${Math.random()*.1})`;q.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*12,1+Math.random()*4)}q.translate(128,128);q.strokeStyle=q.fillStyle='#1c1a16';q.textAlign='center';q.textBaseline='middle';q.font='bold 24px sans-serif';for(let i=0;i<=50;i++){const a=Math.PI*(.75+1.5*i/50),R=i%5?100:90;q.lineWidth=i%5?2:5;q.strokeStyle=i>40?'#a3231b':'#1c1a16';q.beginPath();q.moveTo(Math.cos(a)*R,Math.sin(a)*R);q.lineTo(Math.cos(a)*112,Math.sin(a)*112);q.stroke();if(i%10==0)q.fillText(i*2,Math.cos(a)*68,Math.sin(a)*68)}return new THREE.CanvasTexture(c)})(),roughness:.25});
+ dialM=dialM||lamb({map:(()=>{const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d');q.fillStyle='#cfc8b0';q.fillRect(0,0,256,256);for(let i=0;i<700;i++){q.fillStyle=`rgba(90,70,40,${Math.random()*.1})`;q.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*12,1+Math.random()*4)}q.translate(128,128);q.strokeStyle=q.fillStyle='#1c1a16';q.textAlign='center';q.textBaseline='middle';q.font='bold 24px sans-serif';for(let i=0;i<=50;i++){const a=Math.PI*(.75+1.5*i/50),R=i%5?100:90;q.lineWidth=i%5?2:5;q.strokeStyle=i>40?'#a3231b':'#1c1a16';q.beginPath();q.moveTo(Math.cos(a)*R,Math.sin(a)*R);q.lineTo(Math.cos(a)*112,Math.sin(a)*112);q.stroke();if(i%10==0)q.fillText(i*2,Math.cos(a)*68,Math.sin(a)*68)}const dt=new THREE.CanvasTexture(c);dt.encoding=THREE.sRGBEncoding;dt.anisotropy=4;return dt})(),color:0xb8b4aa,roughness:.25});
  const f=new THREE.Mesh(cached('gf',()=>new THREE.CircleGeometry(.13,40)),dialM);f.position.z=.031;g.add(f);const n=new THREE.Group();n.position.z=.036;n.rotation.z=-1.1+x*1.6;g.add(n);box(n,.007,.105,.004,0x8a1d16,0,.035,0);rod(n,.012,.012,0x1c1c1c,0,0,0).rotation.x=Math.PI/2}
 /* 방향이 다른 부품을 만들 때 쓰는 재질 */
 const PAINT=()=>gm(0x4b5250,.2,.6,.3),PAINT2=()=>gm(0x24282a,.2,.62,.3),LEATHER=()=>gm(0x35201a,0,.5,.6),LEATHER2=()=>gm(0x1e120f,0,.55,.6);
@@ -1602,7 +1602,7 @@ const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches,WAKE=13.4,
 let homeMenu=[];
 function homeUI(sv){if(!home)home={mode:!R||still()?'menu':'wake',t:0,cue:0};
  if(home.mode=='wake')return show('',[['⏭️ 건너뛰기',skipHome]]);
- if(home.mode=='go')return show('<p>🚂 <b>방공문 개방. 열차 출발!</b></p>',[['⏭️ 건너뛰기',skipHome]]);
+ if(home.mode=='go')return show('<p>🚂 <b>'+(home.stage>=2?'방공문 개방. 열차 출발!':'출발 레버를 당기자.')+'</b></p>',[['⏭️ 건너뛰기',skipHome]]);
  homeMenu=[...(sv?[[`▶️ 이어하기 (${sv.km}일 생존${sv.endless?' · 끝없는 선로':''})`,resume]]:[]),['🏁 종착역을 향한 여정',()=>leave(false)],[`♾️ 끝없는 선로${best()?' (최고 '+best()+'일)':''}`,()=>leave(true)]];
  show('',R?[]:homeMenu)}
 function leave(endless){S.endless=endless;if(!R||still()){home=null;return knock()}home={mode:'go',t:0,cue:0};render()}
@@ -1618,7 +1618,7 @@ function buildShelter(){shelter=new THREE.Group();scene.add(shelter);const C=0x5
  shelterL=[];alarm=new THREE.PointLight(0xff3020,0,14);alarm.position.set(0,6.2,-9.5);shelter.add(alarm);
  for(const[x,z]of[[-3.5,-6],[3.5,4]]){const l=new THREE.PointLight(0xffc890,2,18);l.position.set(x,5,z);shelter.add(l);shelterL.push({l})}
  /* 문 너머 설원 */
- const pos=[];for(let i=0;i<900;i++)pos.push((Math.random()-.5)*30,Math.random()*9-1,-12-Math.random()*45);const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));const out=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.11}));shelter.add(out);shelter.userData.snow=out;
+ const pos=[];for(let i=0;i<900;i++)pos.push((Math.random()-.5)*30,Math.random()*9-1,-12-Math.random()*45);const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));const out=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.13,map:dotTex(),transparent:true,depthWrite:false}));shelter.add(out);shelter.userData.snow=out;
  /* 엎드린 팔: 책상 위에서 두 아래팔을 포개고 그 위에 얼굴을 묻은 자세 */
  arms=new THREE.Group();sitArms=new THREE.Group();hand=new THREE.Group();scene.add(arms,sitArms,hand);arms.visible=sitArms.visible=hand.visible=false;
  eye=document.createElement('div');eye.style.cssText='position:absolute;inset:0;pointer-events:none;background:#000;opacity:0';$('wrap').append(eye)}
@@ -1694,7 +1694,7 @@ function cine(t,dt){const on=S.phase=='intro'&&home;shelter.visible=!!on;snow.vi
  idleA=Math.max(0,Math.min(1,idleA+(!go&&(hold||home.titled||home.mode=='menu')?dt/1.2:-dt)));idleT=idleA?idleT+dt:0;
  if(idleA&&!still()){const a=idleA*idleA*(3-2*idleA),b=(1-Math.cos(idleT*Math.PI*2/4.2))/2; // 4.2초에 한 번 숨쉬기
   cam.position.y+=a*(b-.5)*.07;cam.rotation.x+=a*(b-.5)*.008}
- gunG.visible=false;
+ gunG.visible=false;flashL.intensity*=.4;if(lamps[1])lamps[1].l.intensity*=.4;
  for(const o of shelterL)o.l.intensity=2*flick(o,t);
  const pace=go?2.6:1.75;if(walking&&Math.floor(T*pace)>home.cue){home.cue=Math.floor(T*pace);step(.8)}
  /* 눈 뜨기: 1.25초 암전 뒤 한 번에 뜬다 */
@@ -1705,7 +1705,7 @@ function cine(t,dt){const on=S.phase=='intro'&&home;shelter.visible=!!on;snow.vi
   reachArm(T);
   open=Math.max(0,Math.min(1,(T-3.8)/4));open=open*open*(3-2*open);dist=T>6.2?.6*(T-6.2)**2:0;
   if(home.stage==null&&T>2.75){home.stage=1;sfx(900,.25,1);sfx(110,2.5,.8)}
-  if(home.stage==1&&T>3.8){home.stage=2;sfx(70,4,1)}
+  if(home.stage==1&&T>3.8){home.stage=2;sfx(70,4,1);render()}
   if(home.stage==2&&T>6.2){home.stage=3;sfx(240,3,.9)}
   if(T>6.2){cam.position.y+=rattle(t,(T-6.2)*1.5/7)*.012*Math.min(1,(T-6.2)/2);scrollTrack(dt,Math.min(7,(T-6.2)*1.5))}
   dark=Math.max(0,(T-10.9))}

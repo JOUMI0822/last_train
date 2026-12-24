@@ -511,25 +511,31 @@ function motionFx(t,dt){if(S.phase!='motion'||!motion){if(mG){scene.remove(mG);m
 /* 문 앞 연출: 조준·발사, 들어오기, 돌아서기 */
 let aimK=0,turnK=0;
 /* ---------- 증명서 제출 ----------
-   방문자가 문 앞까지 다가와 창 아래 투입구로 증명서를 밀어 넣고 물러난다. 나는 받아서 창턱에 세워 둔다.
-   뒤돌아 있으면 뒤로 물러나 등 뒤로 건넨다 */
-let paper=null,subV=null,subT=0;const SUB_END=3.2;
+   방문자가 문 앞까지 다가오면 나는 고개를 숙여 문 아래 투입구를 본다. 덮개가 열리고 손이 증명서를 밀어 넣는다.
+   나는 구멍에서 받아 창턱에 세워 두고, 방문자는 물러난다. 뒤돌아 있으면 등 뒤로 건넨다 */
+let paper=null,giveArm=null,subV=null,subT=0;const SUB_END=3.5;
 const giving=v=>!!R&&dataReady&&!still()&&!v.cert.lost&&!v.gvn;
 function submitFx(dt){const v=S.phase=='meet'&&S.v,on=v&&v.seen.includes('cert')&&!v.cert.lost;
- if(!on||act){if(paper)paper.visible=false;if(!on)subV=null;return}
+ if(!on||act){if(paper)paper.visible=false;if(giveArm)giveArm.visible=false;if(!on)subV=null;return}
  if(subV!==v){subV=v;subT=giving(v)?0:99;if(subT){v.gvn=1}}
  const T0=subT;subT+=dt;const T=subT;if(!paper){paper=new THREE.Mesh(new THREE.PlaneGeometry(.245,.178),lamb({color:0xc4c0b8,side:THREE.DoubleSide,roughness:.9}));paper.rotation.order='YXZ';paper.castShadow=true;scene.add(paper)}
  const tx=certTex(v.cert);if(paper.material.map!==tx){paper.material.map=tx;paper.material.needsUpdate=true}
- const cue=a=>T0<a&&T>=a;if(cue(1.6)){sfx(520,.12,.5);sfx(1900,.1,.25)}if(cue(2.1))sfx(2600,.16,.3);if(cue(2.95))sfx(300,.08,.3);
- const vp=visG.children[0],REST=HV([1.975,1.332,.24]);let P=REST.clone(),ry=-Math.PI/2,rx=-.2,rz=.03;
- if(vp&&vp.userData.body&&T<5.5){const near=sst(0,.85,T)*(1-sst(2.4,3.5,T)),arm=sst(.45,.95,T)*(1-sst(1.9,2.4,T)),up=1-sst(1.3,1.65,T),back=facingBack(v),s=back?'R':'L',u=vp.userData;vp.position.x-=1.72*near;
-  if(arm>0){const m=(a,b)=>a.map((q,i)=>mixv(q,b[i],arm));u.hold={s,ua:m([.04,0,0],back?[mixv(.85,1.2,up),0,mixv(.05,-.12,up)]:[mixv(-.86,-1.12,up),0,mixv(-.04,-.2,up)]),fa:m([-.2,0,0],back?[-.05,0,0]:[mixv(-.34,-.62,up),0,mixv(-.05,-.12,up)]),sub:1}}else if(u.hold&&u.hold.sub)u.hold=null;
-  if(T<2.15){vp.updateMatrixWorld(true);const h=u.body.userData.bone['fi'+s].getWorldPosition(HV([0,0,0])),q=sst(1.45,1.8,T);h.x-=.06;h.y+=.05;P=h.lerp(HV([2.02,1.03,0]),q);P.lerp(HV([1.8,.98,.06]),sst(1.8,2.15,T));rx=mixv(-.12,-1.45,q);rz=0}}
- /* 받은 증명서를 내 손으로 들어 창턱에 기대 세운다 */
- const get=sst(2.1,2.9,T);if(T>=2.15&&T<2.95){P=HV([1.8,.95,.12]).lerp(REST,get);P.x-=.1*Math.sin(get*Math.PI);rx=mixv(-1.1,-.2,get);rz=mixv(.12,.03,get)}
- paper.visible=T>.5;paper.position.copy(P);paper.rotation.set(rx,ry,rz);
- if(shutter)shutter.position.z=Math.max(shutter.position.z,.38*sst(1.35,1.6,T)*(1-sst(2.1,2.35,T)));
- if(T>2&&T<3.7&&hand){const out=sst(3.05,3.6,T);hand.visible=true;const w=P.clone().add(HV([.04,-.07,.25])).lerp(HV([1.62,.7,.42]),out),c=1-sst(2.9,3.1,T);solveArm(hand.children[0],{w,f:HV([.03,.38,-.92]),n:HV([-1,.12,.02]),c:[.25+.3*c,.05+.3*c,.05+.34*c,.08+.36*c,.1+.4*c]},HV([1.3,.98,.42]),HV([-.1,-1,.5]))}
+ const cue=a=>T0<a&&T>=a;if(cue(.85)){sfx(520,.12,.5);sfx(1900,.1,.25)}if(cue(1.45)||cue(2.4))sfx(2600,.16,.3);if(cue(2.95))sfx(420,.12,.5);if(cue(3.35))sfx(300,.08,.3);
+ const vp=visG.children[0],REST=HV([1.975,1.332,.24]),back=facingBack(v),look=sst(.35,1,T)*(1-sst(2.65,3.4,T))*(1-aimK);
+ /* 구멍이 보이게 반걸음 물러나 고개를 숙인다 */
+ if(look>0){cam.position.x-=.2*look;cam.position.y-=.12*look;cam.rotation.x-=.44*look;flashL.intensity=1.1*look}
+ if(vp&&vp.userData.body&&T<5.8){const near=sst(0,.95,T)*(1-sst(2.7,3.8,T)),arm=sst(.7,1.3,T)*(1-sst(2.4,2.8,T)),u=vp.userData;vp.position.x-=1.72*near;
+  if(arm>0){const m=(a,b)=>a.map((q,i)=>mixv(q,b[i],arm));u.hold={s:back?'R':'L',ua:m([.04,0,0],back?[.75,0,.05]:[-.7,0,-.04]),fa:m([-.2,0,0],back?[-.05,0,0]:[-.34,0,-.05]),sub:1}}else if(u.hold&&u.hold.sub)u.hold=null}
+ /* 구멍을 드나드는 방문자의 손. 팔꿈치 위쪽은 문에 가려진다 */
+ if(!giveArm){giveArm=new THREE.Group();scene.add(giveArm);if(dataReady)realArm(giveArm,true)}
+ const slide=sst(1.3,1.9,T),pull=sst(2.35,2.75,T),SLOT=HV([mixv(2.34,1.86,slide),1.035,0]);giveArm.visible=dataReady&&T>1.2&&T<2.8;
+ if(giveArm.visible){const w=SLOT.clone().add(HV([.17+.4*pull,-.012,.03]));solveArm(giveArm.children[0],{w,f:HV([-1,.02,-.06]),n:HV([0,1,.05]),c:[.3-.2*pull,.3-.2*pull,.32-.2*pull,.36-.2*pull,.3]},HV([2.72,1.08,.2]),HV([0,-1,.2]))}
+ /* 증명서: 구멍으로 들어와 내 손에 잡히고, 들어 올려 창턱에 기대 세운다 */
+ const get=sst(2.4,3.3,T),P=SLOT.lerp(REST,get);P.x-=.16*Math.sin(get*Math.PI);
+ paper.visible=T>1.2;paper.position.copy(P);paper.rotation.set(mixv(-1.4,-.2,get),-Math.PI/2,.03*get);
+ if(shutter)shutter.position.z=Math.max(shutter.position.z,.38*sst(.85,1.15,T)*(1-sst(2.75,3,T)));
+ if(T>1.7&&T<4.1&&hand){const come=sst(1.75,2.3,T),out=1-come+sst(3.45,4,T),grab=sst(2.15,2.4,T)*(1-sst(3.3,3.5,T)),up=HV([0,mixv(.03,.38,get),-.92]);hand.visible=true;
+  const w=P.clone().add(HV([mixv(-.06,.04,get),mixv(-.05,-.07,get),.25])).lerp(HV([1.4,.62,.5]),out);solveArm(hand.children[0],{w,f:up,n:HV([mixv(-.25,-1,get),mixv(1,.12,get),.02]),c:[.25+.3*grab,.05+.3*grab,.05+.34*grab,.08+.36*grab,.1+.4*grab]},HV([1.1,.98,.5]),HV([-.1,-1,.5]))}
  if(T0<SUB_END&&T>=SUB_END&&!v.gvn){v.gvn=1;render()}}
 function meetFx(t,dt){if(S.phase!='meet'){act=null;aim=false;aimK=0;gunG.rotation.y=0;turnK=0;return}
  aimK+=((aim?1:0)-aimK)*Math.min(1,dt*6);if(shutter)shutter.position.z=aimK*.38;

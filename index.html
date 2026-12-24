@@ -643,14 +643,24 @@ function fallPose(b,k,v){const a=sst(0,.5,k),c=sst(.35,1,k),set=(n,x,y=0,z=0,q=a
 /* 넘어지는 각도: 천천히 시작해 점점 빨라지고, 바닥에서 한 번 튄다 */
 const topple=k=>k<.72?(k/.72)**2.1:1-.07*Math.sin((k-.72)/.28*Math.PI);
 /* 좀비. u.zs = {at 창문 앞, k 때리기까지 0~1, n 몇 번째, in 안, p 넘어온 정도, bite} */
+/* 충돌 처리: 좀비끼리, 좀비와 동료가 겹치면 옆으로 밀어내고, 창문이 멀쩡하면 손이 유리를 뚫지 못하게 몸을 물린다 */
+function keepApart(dt){const L=[];for(const z of Z){const m=zm.get(z);if(!m||z.kind=='boss'||z.t<.5)continue;const u=m.userData;u.sz=u.sz||0;L.push({z,m,u,x:m.position.x,b:m.position.z,w:z.kind=='giant'?.42:z.kind=='runner'?.36:.29,p:u.sz})}
+ const C=S.folk.map((f,i)=>{const q=spot(i);return{x:q.x,b:q.z,w:.27,r:q.r}}),v=new THREE.Vector3();
+ for(let n=0;n<4;n++)for(let i=0;i<L.length;i++){const a=L[i];for(let j=i+1;j<L.length;j++){const c=L[j],d=c.b+c.p-a.b-a.p,g=a.w+c.w;if(a.z.car!=c.z.car||Math.abs(a.x-c.x)>.6||Math.abs(d)>=g)continue;const s=(d||i-j)>0?1:-1,q=(g-Math.abs(d))/2;a.p-=s*q;c.p+=s*q}
+  if(a.z.in&&a.z.p>.6)for(const c of C){const d=a.b+a.p-c.b,g=a.w+c.w;if(c.r==a.z.car&&Math.abs(a.x-c.x)<.5&&Math.abs(d)<g)a.p+=(d>=0?1:-1)*(g-Math.abs(d))}
+  const inn=a.z.in&&a.z.p>.75,o=a.b-a.z.car*LEN;a.p=inn?Math.max(-2.5-o,Math.min(2.5-o,a.p)):Math.max(-.34,Math.min(.34,a.p))}
+ for(const a of L){const u=a.u,z=a.z,px=a.m.position;u.sz=damp(u.sz,a.p,6,dt);px.z+=u.sz;
+  if(!u.live||z.in||!u.body)continue;const B=u.body.userData.bone;let far=0;for(const Q of['R','L']){B['fi'+Q].getWorldPosition(v);far=Math.max(far,((u.wx??px.x)-v.x)*z.side)}
+  const need=z.t>.84&&whp(wkey(z.car,z.side,z.off))>0?Math.min(.6,Math.max(0,2.2+far-px.x*z.side)):0;u.bk=damp(u.bk||0,need,need>(u.bk||0)?30:6,dt);px.x+=z.side*u.bk;u.wx=px.x}}
 function liveZombie(g,b,tw){const u=g.userData,w=gait(g),t=clockT/1000,z=u.zs||{},dt=w.dt,side=tw%2<1?'R':'L',oth=side=='R'?'L':'R',s=S=>S=='R'?1:-1;u.hit=Math.max(0,(u.hit||0)-dt*3.6);
  const h=u.hit*u.hit*(3-2*u.hit),climb=z.in&&z.p<1?1:0,cl=u.cl=damp(u.cl||0,climb,14,dt),at=u.atk=damp(u.atk||0,z.at&&!z.in?1:0,8,dt),grab=u.gr=damp(u.gr||0,z.in&&z.p>=1?1:0,6,dt),p=z.p||0,k=z.k||0;
- const pose={k:cl,R:[mixv(-1.75,-.55,sst(.45,.95,p)),mixv(1.9,.6,sst(.45,.95,p))],L:[mixv(-.5,-1.5,sst(.3,.6,p))+.9*sst(.7,1,p),mixv(1.2,1.7,sst(.3,.6,p))-1.1*sst(.7,1,p)]};
+ /* 창문을 넘을 때: 두 다리를 차례로 접어 창틀 위로 넘기고, 안쪽에서 편다 */
+ const tuck=(a,c)=>sst(a,a+.24,p)*(1-sst(c,c+.22,p)),tr=tuck(.06,.64),tl=tuck(.14,.72),pose={k:cl,R:[mixv(-.3,-2.0,tr),mixv(.5,2.15,tr)],L:[mixv(-.3,-1.95,tl),mixv(.5,2.2,tl)]};
  const jp=z.jump||0,land=u.land=Math.max(0,(u.land||0)-dt*2.6);if(!cl||jp>cl){pose.k=Math.max(jp*.9,at*.55*(1-grab)*(1-cl),cl);const q=jp>.05?jp:0;pose.R=[mixv(-.75,-1.35,q),mixv(1.25,1.9,q)];pose.L=[mixv(-.3,-.5,q),mixv(.8,1.3,q)]}
  const G=stride(b,w,{limp:side,sway:.05*Math.sin(t*.9+tw),bend:.16+.1*at+.12*grab+.35*land,pose,air:Math.max(cl,jp)}),loll=Math.sin(t*.8+tw)*.2+Math.sin(t*1.9+tw*2)*.08;
  /* 때리기: 팔을 들었다가 내리친다 */
  const up=sst(.35,.82,k)*(1-sst(.86,.97,k)),slam=sst(.86,.96,k)+(z.n?1-sst(0,.22,k):0),hitS=z.n%2?'R':'L';
- b.spine.rotation.set(.2+.12*G.r*w.k+.1*at-.16*up*at+.22*slam*at+.35*jp-.25*land+.75*cl*Math.sin(Math.min(1,p*1.15)*Math.PI)+grab*(.1+.22*sst(.6,.95,k))-.3*h,.12*Math.sin(t*.7+tw)-.1*G.c*w.k,.06*Math.sin(t*1.1+tw)+.05*w.k*Math.sin(w.ph*6.283)*s(side));
+ b.spine.rotation.set(.2+.12*G.r*w.k+.1*at-.16*up*at+.22*slam*at+.35*jp-.25*land+1.0*cl*sst(.12,.36,p)*(1-sst(.66,.92,p))+grab*(.1+.22*sst(.6,.95,k))-.3*h,.12*Math.sin(t*.7+tw)-.1*G.c*w.k,.06*Math.sin(t*1.1+tw)+.05*w.k*Math.sin(w.ph*6.283)*s(side));
  b.chest.rotation.set(.13+.12*slam*at+.3*cl-.5*h,(hitS=='R'?1:-1)*at*(-.3*up+.28*slam)-.16*G.c*w.k,.07*Math.sin(t*1.7+tw)+.25*h*(u.hs||0));
  b.neck.rotation.set(-.2-.12*cl*2-.35*h+grab*.15*sst(.7,.95,k),loll*.4,Math.sin(tw)*.28+.1*Math.sin(t*1.3+tw));b.head.rotation.set(-.08-.4*h+.08*Math.sin(t*2.3+tw)+.08*slam*at,Math.sin(tw*2)*.2+loll+(hash(Math.floor(t*2.2),tw)>.88?.22*Math.sin(t*40):0),Math.sin(t*1.1+tw)*.16+.3*h*(u.hs||0));
  for(const S of['R','L']){const sd=s(S),own=S==hitS,j=Math.sin(t*(S=='R'?2.1:1.7)+tw*3),drag=S==oth;
@@ -984,11 +994,13 @@ const LHAND={shotgun:[0,-.075,-.28],'shotgun+':[0,-.108,-.27],smg:[0,-.045,-.25]
    손목이 갈 자리와 손가락 모양만 정하면, 어깨는 몸에 붙인 채 팔꿈치가 알아서 굽는다.
    자세: w 손목 자리, f 손가락 방향, n 손바닥이 보는 방향, c 손가락 굽힘 [엄지, 검지, 중지, 약지, 새끼]. 총 기준, cam 이면 눈 기준 */
 const HV=(a)=>new THREE.Vector3(...a),mixP=(A,B,k)=>k<=0?A:k>=1?B:{w:A.w.clone().lerp(B.w,k),f:A.f.clone().lerp(B.f,k),n:A.n.clone().lerp(B.n,k),c:A.c.map((v,i)=>mixv(v,B.c[i],k))},hp=(w,f,n,c)=>({w:HV(w),f:HV(f),n:HV(n),c});
-const HOLD=[.3,1.05,1.12,1.16,1.18],PINCH=[.7,.8,.95,1.1,1.2],PUSH=[.1,.22,.2,.24,.32],LOOSE=[.1,.4,.45,.5,.6];
+const HOLD=[.75,1.12,1.2,1.24,1.26],PINCH=[.7,.8,.95,1.1,1.2],PUSH=[.1,.22,.2,.24,.32],LOOSE=[.1,.4,.45,.5,.6];
 /* 앞손: 총열 덮개를 밑에서 받쳐 쥔다. 권총은 두 손으로 감싼다 */
-const under=(x,y,z,c=HOLD)=>hp([x-.075,y-.035,z+.085],[.62,.12,-.75],[.05,1,.1],c);
+const under=(x,y,z,c=HOLD)=>hp([x-.082,y-.03,z+.066],[.8,.08,-.58],[-.04,1,.06],c);
+/* 총 밑면이 실제로 어디인지 재서 손바닥을 거기에 댄다. 그래야 손이 총을 뚫거나 허공을 쥐지 않는다 */
+function underside(z){gunG.updateWorldMatrix(true,true);const M=gunG.matrixWorld,A=HV([0,-.6,z]).applyMatrix4(M),d=HV([0,.6,z]).applyMatrix4(M).sub(A),L=d.length(),rc=new THREE.Raycaster(A,d.normalize(),0,L),ms=[];rc.camera=cam;const walk=o=>{if(!o.visible||o.userData.arm)return;if(o.isMesh)ms.push(o);o.children.forEach(walk)};gunG.children.forEach(walk);const q=rc.intersectObjects(ms,false)[0];return q?q.distance/L*1.2-.6:null}
 const LREST={pistol:()=>hp([-.07,-.125,.19],[.42,.16,-.9],[.88,.12,.4],[.12,.95,1,1.05,1.1]),'pistol+':()=>hp([-.07,-.13,.19],[.42,.16,-.9],[.88,.12,.4],[.12,.95,1,1.05,1.1])};
-function addHands(k){if(!dataReady||noHands)return;const mk=left=>{const g=new THREE.Group();gunG.add(g);return longSleeve(realArm(g,left,.88))};gunG.userData.rh=mk(false);gunG.userData.lh=mk(true);gunG.userData.hs=null}
+function addHands(k){if(!dataReady||noHands)return;const mk=left=>{const g=new THREE.Group();g.userData.arm=1;gunG.add(g);return longSleeve(realArm(g,left,.88))};gunG.userData.rh=mk(false);gunG.userData.lh=mk(true);gunG.userData.hs=null;const l=LHAND[k+(evo(k)?'+':'')];if(l&&!l[3]){l[3]=1;l[1]=underside(l[2])??l[1]}}
 /* 눈 기준 자세를 총 기준으로 바꾼다 */
 const gInv=new THREE.Matrix4();function fromCam(P){return{w:P.w.clone().applyMatrix4(gInv),f:P.f.clone().transformDirection(gInv),n:P.n.clone().transformDirection(gInv),c:P.c}}
 const POUCH=()=>fromCam(hp([-.2,-.6,-.28],[.35,.1,-.9],[.3,.9,.1],PINCH));
@@ -997,7 +1009,7 @@ function solveArm(m,P,sh,out){const D=m.userData,at=n=>HV(D.bone[n].userData.at)
 function solveHands(dt){const u=gunG.userData;if(!u.rh||!gunG.visible)return;gunG.updateMatrix();gInv.copy(gunG.matrix).invert();const k=gun(),r=reloadT>0?1-reloadT/reloadD:0,[L,Rr]=handPose(u,k,r),s=u.hs||(u.hs={l:[...L.c],r:[...Rr.c]}),q=1-Math.exp(-dt*22);
  /* 손가락은 하나씩 조금 늦게 따라온다 */
  for(let i=0;i<5;i++){s.l[i]+=(L.c[i]-s.l[i])*q*(1-i*.09);s.r[i]+=(Rr.c[i]-s.r[i])*(i==1?1-Math.exp(-dt*45):q)}L.c=s.l;Rr.c=s.r;
- solveArm(u.lh,L,HV([-.3,-.6,.12]).applyMatrix4(gInv),HV([-.75,-1,.1]).transformDirection(gInv));solveArm(u.rh,Rr,HV([.4,-.6,.16]).applyMatrix4(gInv),HV([.7,-1,.1]).transformDirection(gInv))}
+ solveArm(u.lh,L,HV([-.32,-.7,.14]).applyMatrix4(gInv),HV([-.7,-1,.25]).transformDirection(gInv));solveArm(u.rh,Rr,HV([.4,-.6,.16]).applyMatrix4(gInv),HV([.7,-1,.1]).transformDirection(gInv))}
 function handPose(u,k,r){const e=!!evo(k),key=k+(e?'+':''),on=reloadT>0,R0=LREST[key],lh=LHAND[key],pz=u.pump?u.pump.position.z-(u.pump.userData.base||u.pump.position).z:0,br=Math.sin(clockT/900)*.04;
  const rest=R0?R0():under(lh[0],lh[1],lh[2]+pz,HOLD.map((v,i)=>v+br+(pz>.01&&i?.1:0)));let L=rest;const seg=(a,b)=>sst(a,b,r);
  if(on){
@@ -1012,7 +1024,7 @@ function handPose(u,k,r){const e=!!evo(k),key=k+(e?'+':''),on=reloadT>0,R0=LREST
    L=mixP(rest,H,seg(.02,.1));if(k=='smg'){L=mixP(L,C,seg(.71,.78));L=mixP(L,rest,seg(.92,1))}else L=mixP(L,rest,seg(.64,.76))}}
  /* 오른손: 검지는 방아쇠울 옆에 펴 두었다가 쏠 때만 당긴다 */
  const fire=k=='smg'&&held&&flash>-.12&&!on?1:cycT<.13?1:0,y=k=='pistol'?.022:0;let Rr=hp([.036,-.1+y,.205],[-.06,.12,-1],[-1,-.06,.05],[.62+.1*fire,on?.35:.62+.42*fire,1.25+.05*fire,1.3,1.35]);
- if(u.rifle){const b=u.rifle,z=b.userData.hd.rotation.z,K=b.position,G=b.userData.w||0,H=hp([K.x+.077*Math.cos(z)+.05,K.y+.077*Math.sin(z)-.012,K.z+.03+.088],[-.4,.06,-.9],[-.8,-.35,.3],[.5,.95,1.15,1.25,1.3]);Rr=mixP(Rr,H,G)}
+ if(u.rifle){const b=u.rifle,z=b.userData.hd.rotation.z,K=b.position,G=b.userData.w||0,H=hp([K.x+.077*Math.cos(z)+.05,K.y+.077*Math.sin(z)-.03,K.z+.03+.1],[-.4,.06,-.9],[-.8,-.35,.3],[.5,.95,1.15,1.25,1.3]);Rr=mixP(Rr,H,G)}
  return[L,Rr]}
 const bump0=q=>q>0&&q<1?Math.sin(q*Math.PI):0;
 /* 손잡이: 뒤로 조금 누운 옆모습 */
@@ -1499,9 +1511,10 @@ function draw(t,dt){clockT=t;const w=cv.clientWidth,h=cv.clientHeight,pr=R.getPi
  for(const z of Z){let m=zm.get(z);if(!m){m=zombie();if(z.kind=='giant')m.scale.set(1.45,1.15,1.45);if(z.kind=='boss'){m=bossMesh();m.scale.set(2.4,2.3,2.4)}if(z.kind=='runner'){m=wolfMesh();m.scale.set(1.15,1.15,1.15)}zm.set(z,m);scene.add(m)}const at=z.t>=1;const lv=m.userData.live,front=1-z.t,jump=sst(.84,1,z.t),zk=sat((z.a||0)/1.3);if(lv){const q=m.userData.zs||(m.userData.zs={n:0,la:0});if(z.a<q.la-.2)q.n++;q.la=z.a||0;q.k=zk;if(at&&!q.at&&!z.in&&S.phase=='fight'){m.userData.land=1;if(z.car==room){quake=Math.max(quake,z.kind=='giant'?.5:.22);sfx(150,.22,.75);sfx(1500,.05,.3)}}q.run=!at&&!z.in&&z.t<.86;q.jump=z.in?0:jump*(1-(m.userData.stick=damp(m.userData.stick||0,at?1:0,7,dt)));q.at=at;q.in=!!z.in;q.p=z.p||0}
   const slam=lv&&at&&!z.in?sst(.86,.96,zk)+(1-sst(0,.25,zk)):0;m.position.set(z.side*((z.kind=='boss'?5.15:2.45)+(1-jump)*.75+5*front**.9+(at?lv?.1-.14*slam:Math.abs(Math.sin(t/130+z.off))*.12:0)),lv?(S.up?mixv(-1.1,-.07,jump):-.07-front*.6)+.3*Math.sin(jump*Math.PI):-.07+(at?0:Math.abs(Math.sin(t/120))*.1-(1-z.t)*.6),z.car*LEN+z.off-(z.kind=='boss'?9:12)*front**1.25);m.rotation.y=-z.side*(Math.PI/2)*(1-.62*(1-jump));m.rotation.z=lv?0:Math.sin(t/260+z.off)*.07;
   /* 보스: 아래층에선 몸을 낮춰 창문에 얼굴을 들이밀고, 위층에선 일어서서 내려다본다. 숨 쉴 때마다 들썩 */
-  if(z.kind=='boss'){m.userData.rise=(m.userData.rise??0)+((S.up?1:0)-(m.userData.rise??0))*Math.min(1,dt*3);m.position.y+=-1.15+1.2*m.userData.rise+Math.sin(t/420)*.09;m.position.x+=z.side*3.4*m.userData.rise}m.rotation.x=0;if(z.kind=='runner'){m.rotation.z=0;wolfPose(m,z,t,dt)}else{if(!lv){const ar=m.children.slice(-2);ar[0].rotation.x=Math.PI/2+Math.sin(t/200+z.off)*.25-.5*(m.userData.hit||0);ar[1].rotation.x=Math.PI/2-Math.sin(t/200+z.off)*.25;m.userData.hit=Math.max(0,(m.userData.hit||0)-dt*4)}}if(z.in){const p=z.p,u=m.userData,bite=lv&&p>=1?.22*sst(.6,.92,zk)*(1-sst(.95,1,zk)):0;m.position.set(z.side*(2.45-p*1.35-bite),-.07+Math.sin(p*Math.PI)*.55+(p>=1?.07:0),z.car*LEN+z.off*(1-p*.7)+(lv?0:Math.sin(t/160)*.04));
+  if(z.kind=='boss'){m.userData.rise=(m.userData.rise??0)+((S.up?1:0)-(m.userData.rise??0))*Math.min(1,dt*3);m.position.y+=-1.15+1.2*m.userData.rise+Math.sin(t/420)*.09;m.position.x+=z.side*3.4*m.userData.rise}m.rotation.x=0;if(z.kind=='runner'){m.rotation.z=0;wolfPose(m,z,t,dt)}else{if(!lv){const ar=m.children.slice(-2);ar[0].rotation.x=Math.PI/2+Math.sin(t/200+z.off)*.25-.5*(m.userData.hit||0);ar[1].rotation.x=Math.PI/2-Math.sin(t/200+z.off)*.25;m.userData.hit=Math.max(0,(m.userData.hit||0)-dt*4)}}if(z.in){const p=z.p,u=m.userData,bite=lv&&p>=1?.22*sst(.6,.92,zk)*(1-sst(.95,1,zk)):0;m.position.set(z.side*(lv?2.55-.2*sst(0,.3,p)-.75*sst(.36,.68,p)-.68*sst(.72,.94,p)-bite:2.45-p*1.35),lv?-.07+.62*sst(.02,.36,p)-.55*sst(.76,.97,p)**1.4:-.07+Math.sin(p*Math.PI)*.55+(p>=1?.07:0),z.car*LEN+z.off*(1-p*.7)+(lv?0:Math.sin(t/160)*.04));
    /* 안으로 들어오면 나를 향해 돌아선다 */
    const see=p>.75&&z.car==room&&!S.up,ty=see?Math.atan2(cam.position.x-m.position.x,cam.position.z-m.position.z):-z.side*Math.PI/2;u.face=u.face??-z.side*Math.PI/2;let da=ty-u.face;da=Math.atan2(Math.sin(da),Math.cos(da));u.face+=da*(1-Math.exp(-dt*5));m.rotation.y=u.face}}
+ keepApart(dt);
  if(flameT>0){flameT-=dt;if(gun()=='shotgun'&&S.phase=='fight')flameSpray(Math.ceil(dt*240))}
  for(const f of[...fx]){f.t-=dt;if(f.glow){const u=Math.max(0,f.t/f.life);f.m.material.opacity=f.o*u;if(f.gr)f.m.scale.multiplyScalar(1+f.gr*dt);if(f.thin){f.m.scale.x=f.m.scale.z=f.thin*(.15+.85*u*u);beamPlace(f)}}if(f.vx!=null){f.vy-=(f.g??7)*dt;if(f.spin){f.m.rotation.x+=f.spin*dt;f.m.rotation.y+=f.spin*.6*dt}f.m.position.x+=f.vx*dt;f.m.position.y+=f.vy*dt;f.m.position.z+=f.vz*dt}if(f.grow){f.m.scale.multiplyScalar(1+dt*2);f.m.position.z+=dt*.15;f.m.position.y+=dt*.05;f.m.material.opacity=f.o*Math.max(0,f.t/1.2)}
   if(f.t<=0){scene.remove(f.m);if(f.own){f.m.geometry.dispose();f.m.material.dispose()}if(f.glow)f.m.material.dispose();fx.splice(fx.indexOf(f),1)}}
@@ -1551,15 +1564,16 @@ const ease=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)};
 function leverHand(m,e,c,push=0){lever.updateWorldMatrix(true,false);const grip=lever.localToWorld(HV([.0,.48,0])),q=cam.position,k=1-e,w=grip.clone().add(HV([.022,-.04+.05*(1-c)*e,.086+.02*(1-c)])),rest=HV([q.x+.36,q.y-1.0,q.z-.12]),h=rest.lerp(w,e);h.y+=Math.sin(Math.PI*e)*.1;h.x+=Math.sin(Math.PI*e)*.06;
  const g=i=>.12+sst(i*.09,.62+i*.09,c)*[.75,1.0,1.08,1.12,1.16][i];solveArm(m,{w:h,f:HV([-.12,.74*e-.1*k,-.66-.3*k]),n:HV([-.05,-.66-.3*k,-.75*e]),c:[g(0),g(4)*.92,g(3),g(2),g(1)*1.02]},HV([q.x+.36,q.y-.86,q.z-.2-.12*push]),HV([.42,-1,.35]))}
 function reachArm(T){hand.visible=dataReady&&!!lever&&T>1.6&&T<4.35;if(!hand.visible)return;const reach=ease((T-1.65)/.75),back=ease((T-3.6)/.7);leverHand(hand.children[0],reach*(1-back),ease((T-2.3)/.28)*(1-ease((T-3.42)/.25)),ease((T-2.6)/.7))}
-/* 자다가 일어나는 손: 손가락이 꿈틀 → 두 손을 풀어 책상을 짚고 밀며 일어남 → 오른손으로 눈을 비비고 내림 */
-function wakeArms(T){arms.visible=dataReady&&T<5.4;if(!arms.visible||!arms.children.length)return;const D=[0,-1,0],tw=T<1.95?Math.max(0,Math.sin((T-1.3)*7))*sst(1.3,1.5,T)*.35:0,q=cam.position,rx=a=>HV(a).applyQuaternion(cam.quaternion).add(q),dir=a=>HV(a).applyQuaternion(cam.quaternion),load=bell(T,2.95,.4),
-  L0=hp([-.86,.955,-2.43],[1,-.05,-.12],D,[0,.1+tw*.4,.12+tw,.18+tw,.22]),R0=hp([-.64,1.035,-2.42],[-1,-.12,.1],D,[0,.12+tw,.16+tw*1.2,.12+tw*.7,.22]),
-  L1=hp([-1.13,.985,-2.33],[.12,-.1,-1],D,[.05,.12+.12*load,.1+.12*load,.1+.12*load,.12]),R1=hp([-.52,.985,-2.3],[-.2,-.1,-1],D,[.05,.12+.12*load,.1+.12*load,.1+.12*load,.12]);
+/* 자다가 일어나는 손: 손가락이 꿈틀 → 두 손을 풀어 책상을 짚고 밀며 일어남 → 손을 거둠 */
+function wakeArms(T){arms.visible=dataReady&&T<4.2;if(!arms.visible||!arms.children.length)return;const D=[0,-1,0],tw=T<1.95?Math.max(0,Math.sin((T-1.3)*7))*sst(1.3,1.5,T)*.35:0,q=cam.position,rx=a=>HV(a).applyQuaternion(cam.quaternion).add(q),dir=a=>HV(a).applyQuaternion(cam.quaternion),
+  /* 책상 윗면(앞이 낮은 비탈)에 손바닥을 맞춘다 */top=z=>.85-(z+2.35)*.265,DN=[0,-1,-.265],
+  L0=hp([-.9,top(-2.42)+.04,-2.42],[.93,.04,-.36],DN,[-.05,-.12+tw*.4,-.1+tw,-.08+tw,-.05]),R0=hp([-.6,top(-2.4)+.085,-2.4],[-.94,-.06,-.33],DN,[-.05,-.08+tw,-.04+tw*1.2,-.06+tw*.7,0]),
+  F=[-.1,-.42,-.46,-.44,-.38],L1=hp([-1.1,top(-2.37)+.04,-2.37],[.16,.265,-1],DN,F),R1=hp([-.56,top(-2.37)+.04,-2.37],[-.16,.265,-1],DN,F);
  /* 옮길 때는 책상에서 손을 살짝 든다 */
  const l=sst(2.0,2.5,T),r=sst(1.85,2.4,T);let L=mixP(L0,L1,l),R=mixP(R0,R1,r);L.w.y+=Math.sin(l*Math.PI)*.06;R.w.y+=Math.sin(r*Math.PI)*.09;
  const lo=sst(3.3,3.95,T),drop=y=>({w:rx([y,-.85,-.2]),f:dir([0,-.5,-1]),n:dir([0,-1,.3]),c:[.3,.5,.55,.6,.65]});L=mixP(L,drop(-.32),lo);
- const up=sst(3.25,3.85,T),dn=sst(4.65,5.25,T),rb=Math.sin((T-3.8)*13)*.016*up*(1-dn),eyeP={w:rx([.17+rb,-.2+rb*.6,-.25]),f:dir([-.62,.74,.12]),n:dir([-.25,-.1,1]),c:[.35,.75,.95,1.1,1.2]};R=mixP(R,eyeP,up);R=mixP(R,drop(.34),dn);
- const sh=x=>rx([x,-.42,.12]),s0=[HV([-1.2,.9,-1.82]),HV([-.3,.92,-1.82])],k=sst(1.9,2.7,T);solveArm(arms.children[0],L,s0[0].lerp(sh(-.27),k),HV([-.8,-.5+.0*k,.2]));solveArm(arms.children[1],R,s0[1].lerp(sh(.27),k),HV([.8,-.7,.2]))}
+ R=mixP(R,drop(.34),sst(3.2,3.85,T));
+ const sh=x=>rx([x,-.42,.12]),s0=[HV([-1.2,.9,-1.82]),HV([-.3,.92,-1.82])],k=sst(1.9,2.7,T);solveArm(arms.children[0],L,s0[0].lerp(sh(-.27),k),HV([-1,-.7*k,-.3+.6*k]));solveArm(arms.children[1],R,s0[1].lerp(sh(.27),k),HV([1,-.7*k,-.3+.6*k]))}
 /* [시각, x, y, z, 좌우, 상하, 기울기] */
 const WAKE_PATH=[[0,-.75,1.3,-1.98,0,-.6,.6],[2.05,-.75,1.3,-1.98,0,-.6,.6],[3.1,-.83,1.44,-1.9,0,-.62,.12],[4.1,-.88,1.5,-1.82,0,-.12,0],[5.2,0,1.65,-1.3,0,-.05,0],[6.8,0,1.65,-1.1,-Math.PI,-.05,0],[10.2,0,1.65,1.3,-Math.PI,-.05,0],[12.6,0,1.68,1.4,0,-.08,0]];
 const GO_PATH=[[0,0,1.68,1.4,0,-.08,0],[2.2,.98,1.74,-1.22,-.14,-.4,0],[3.6,.98,1.74,-1.22,-.14,-.4,0],[4.6,0,1.72,-1.7,0,.04,0],[12,0,1.72,-1.7,0,.04,0]];

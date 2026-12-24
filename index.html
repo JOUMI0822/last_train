@@ -214,11 +214,10 @@ const askSay=v=>{const[h,l]=HOMES[v.home];return v.r.ask==3?`"${h}… ${h}… �
 const facingBack=v=>v.seen.filter(k=>k!='cert').pop()=='back';
 const JOB_NAME=['정비사','간호사','농부','군인','학생','상인'];
 /* 증명서: 진짜는 ❄️ 도장, 남부선 관리국, 발급 30일 이내, 직업과 출신 일치. 위조는 그중 하나가 틀린다 */
-const PATCH=['#f0c030','#d8392b','#35c98a'];
-function makeCert(p,kind,patch,home){if(kind=='lost')return{lost:true};const c={p,seal:'❄️',office:'남부선 관리국',days:1+rnd(30),job:p,home,fake:kind=='fake',coat:PEOPLE[p][2],hair:PEOPLE[p][3],patch:{...patch}};
+function makeCert(p,kind,home){if(kind=='lost')return{lost:true};const c={p,seal:'❄️',office:'남부선 관리국',days:1+rnd(30),job:p,home,fake:kind=='fake',coat:PEOPLE[p][2],hair:PEOPLE[p][3]};
  if(c.fake)[()=>c.seal='✳️',()=>c.office='남부선 관리단',()=>c.days=31+rnd(30),()=>c.job=(p+1+rnd(5))%6,()=>c.home=(home+1+rnd(5))%6,
-  /* 남의 사진: 머리색, 옷 색, 덧댄 천 중 하나가 다르다 */
-  ()=>[()=>c.hair='#e3c66a',()=>c.coat='#a8323a',()=>c.patch={side:-patch.side,color:(patch.color+1)%3}][rnd(3)]()][Math.random()<.4?5:rnd(5)]();return c}
+  /* 남의 사진: 얼굴과 옷이 다르다 */
+  ()=>[()=>c.hair='#e3c66a',()=>c.coat='#a8323a'][rnd(2)]()][Math.random()<.4?5:rnd(5)]();return c}
 /* 증명서: 얼어붙은 시대에 돌려 쓰던 종이. 사진은 실제 인물 모델을 찍은 것 */
 const phImg={};function phPic(k){return phImg[k]||(phImg[k]=pic(window.PHOTO[k]))}
 /* 남의 사진을 붙인 위조는 다른 사람 얼굴이 나온다 */
@@ -233,7 +232,6 @@ const certC=new Map();function certCanvas(c){const key=JSON.stringify(c);if(cert
  x.textAlign='center';x.fillStyle='#22303a';x.font=`700 54px ${F}`;x.fillText('통 행 증 명 서',W/2,112);x.font=`15px ${F}`;x.fillStyle='#4a5a64';x.fillText('본 증명서를 지닌 자의 승차를 허가함 · 타인에게 양도 금지',W/2,142);x.fillStyle='#8a2a24';x.font='600 22px "Courier New",monospace';x.textAlign='right';x.fillText('No.'+String(100000+Math.floor(r()*899999)),W-66,86);
  /* 사진 두 장 */
  const shot=(X,Y,back)=>{const w=208,h=260;x.save();x.translate(X+w/2,Y+h/2);x.rotate((r()-.5)*.045);x.shadowColor='rgba(40,28,10,.5)';x.shadowBlur=9;x.shadowOffsetY=3;x.fillStyle='#efe9d8';x.fillRect(-w/2-7,-h/2-7,w+14,h+14);x.shadowColor='transparent';const i=phPic(who+(back?'b':'f'));if(i.complete&&i.naturalWidth)x.drawImage(i,-w/2,-h/2,w,h);else{x.fillStyle='#8f8a80';x.fillRect(-w/2,-h/2,w,h)}
-  if(back){const pc=PATCH[c.patch.color],P=window.PHOTO.patch,S=c.patch.side>0?P.r:P.l;x.save();x.translate(-w/2+S[0]*w,-h/2+S[1]*h);const q=S[2]*w;x.rotate(.03);x.fillStyle=pc;x.fillRect(-q/2,-q/2,q,q);x.fillStyle='rgba(0,0,0,.16)';x.fillRect(-q/2,q*.2,q,q*.3);x.strokeStyle='rgba(240,230,205,.8)';x.lineWidth=1.6;x.setLineDash([4,3]);x.strokeRect(-q/2+3,-q/2+3,q-6,q-6);x.restore()}
   x.fillStyle='rgba(178,150,96,.17)';x.fillRect(-w/2,-h/2,w,h);x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=1;for(let k=0;k<5;k++){const a=(r()-.5)*w,b=(r()-.5)*h;x.beginPath();x.moveTo(a,b);x.lineTo(a+(r()-.5)*70,b+(r()-.5)*70);x.stroke()}x.restore();
   x.fillStyle='#4a5a64';x.font=`17px ${F}`;x.textAlign='center';x.fillText(back?'뒷모습':'앞모습',X+w/2,Y+h+34);x.strokeStyle='#7d8288';x.lineWidth=3.4;x.beginPath();x.moveTo(X+w/2-26,Y-10);x.lineTo(X+w/2-26,Y+26);x.arc(X+w/2-19,Y+26,7,Math.PI,0,true);x.lineTo(X+w/2-12,Y-14);x.stroke()};
  shot(72,186,false);shot(312,186,true);
@@ -259,17 +257,34 @@ function lensTap(e){if(act||aim)return;if(lens.on){lens.on=false;return}const r=
 function lensClamp(){lens.yaw=Math.max(-.42,Math.min(.42,lens.yaw));lens.pit=Math.max(-.5,Math.min(.22,lens.pit))}
 function lensFx(dt){if(S.phase!='meet'||act||aim)lens.on=false;if(S.v!==lens.v){lens.v=S.v;lens.on=false}lens.k=damp(lens.k,lens.on?1:0,7,dt);if(S.phase!='meet'){lens.k=0;return}cv.style.cursor=lens.on?'zoom-out':'zoom-in';if(lens.k<.002)return;cam.rotation.y+=lens.yaw*lens.k;cam.rotation.x+=lens.pit*lens.k;cam.fov=mixv(70,30,lens.k);cam.updateProjectionMatrix()}
 /* 상처와 찢어진 옷: 무엇인지 글로 알려 주지 않는다. 자리도 사람마다 다르다 */
-const MARK_AT=[[0,.0],[-.1,-.13],[.1,-.13],[0,-.2]];
-function rag(x,s,X,Y,w,h,tilt,fill){let q=s;const r=()=>(q=q*16807%2147483647)/2147483647,N=26,P=[];for(let i=0;i<N;i++){const a=i/N*Math.PI*2,k=.72+r()*.36;P.push([Math.cos(a)*w*k,Math.sin(a)*h*k])}x.save();x.translate(X,Y);x.rotate(tilt);const path=g=>{x.beginPath();P.forEach(([a,b],i)=>{const m=1+g/Math.max(w,h);i?x.lineTo(a*m,b*m):x.moveTo(a*m,b*m)});x.closePath()};
- path(7);x.fillStyle='rgba(10,8,8,.55)';x.filter='blur(3px)';x.fill();x.filter='none';path(0);x.fillStyle=fill;x.fill();x.save();path(0);x.clip();const g=x.createLinearGradient(0,-h,0,h);g.addColorStop(0,'rgba(0,0,0,.75)');g.addColorStop(.35,'rgba(0,0,0,.12)');g.addColorStop(1,'rgba(0,0,0,.0)');x.fillStyle=g;x.fillRect(-w*1.4,-h*1.4,w*2.8,h*2.8);x.restore();
- for(let i=0;i<46;i++){const[a,b]=P[i%N],l=5+r()*13,d=Math.atan2(-b,-a)+(r()-.5)*1.5;x.strokeStyle=`rgba(${i%2?205:120},${i%2?196:112},${i%2?178:98},${.35+r()*.4})`;x.lineWidth=.9+r();x.beginPath();x.moveTo(a,b);x.quadraticCurveTo(a+Math.cos(d)*l*.5+(r()-.5)*6,b+Math.sin(d)*l*.5+3,a+Math.cos(d)*l,b+Math.sin(d)*l+r()*5);x.stroke()}x.restore()}
-const MARKS={2:x=>{for(let i=0;i<3;i++)rag(x,41+i*17,66+i*62,128+(i%2)*14-6,15,84-i*9,.2,'#6b6354')},
- 3:x=>{let q=77;const r=()=>(q=q*16807%2147483647)/2147483647;/* 번진 피 */for(let i=0;i<34;i++){const a=r()*7,d=r()*62;x.fillStyle=`rgba(${58+r()*26},${4+r()*6},8,${.34+r()*.34})`;x.beginPath();x.ellipse(128+Math.cos(a)*d,116+Math.sin(a)*d*.9,10+r()*26,8+r()*22,r()*3,0,7);x.fill()}
-  for(let i=0;i<8;i++){const X=74+r()*108,Y=140+r()*30,l=30+r()*70,g=x.createLinearGradient(0,Y,0,Y+l);g.addColorStop(0,'rgba(74,6,10,.9)');g.addColorStop(1,'rgba(74,6,10,.55)');x.strokeStyle=g;x.lineCap='round';x.lineWidth=3+r()*6;x.beginPath();x.moveTo(X,Y);x.quadraticCurveTo(X+(r()-.5)*12,Y+l*.6,X+(r()-.5)*9,Y+l);x.stroke()}
-  rag(x,91,128,112,62,48,.05,'#8a5f50');const e=x.createRadialGradient(128,114,6,128,114,54);e.addColorStop(0,'rgba(120,22,30,.75)');e.addColorStop(.55,'rgba(104,30,58,.6)');e.addColorStop(1,'rgba(90,50,80,0)');x.fillStyle=e;x.fillRect(66,64,124,100);
-  /* 위아래 잇자국 */
-  for(const sd of[-1,1])for(let i=0;i<8;i++){const u=(i-3.5)/3.5,X=128+u*37,Y=112+sd*(27-u*u*15);x.save();x.translate(X,Y);x.rotate(u*.9*sd);x.fillStyle='rgba(40,2,6,.96)';x.beginPath();x.ellipse(0,0,i==1||i==6?5.4:4,i==1||i==6?7.4:5,0,0,7);x.fill();x.strokeStyle='rgba(168,40,44,.85)';x.lineWidth=1.5;x.stroke();x.restore()}
-  for(let i=0;i<4;i++){x.strokeStyle='rgba(118,8,14,.92)';x.lineWidth=2+r()*3;const X=100+i*18+r()*6;x.beginPath();x.moveTo(X,134);x.quadraticCurveTo(X+3,156,X-2+r()*5,166+r()*24);x.stroke()}}};
+/* [뼈, 앞(1)/뒤(-1), 가로, 세로, 크기]: 세로는 목이나 엉덩이 기준 */
+const MARK_AT=[['chest',-1,0,-.09,.27],['chest',-1,-.1,-.16,.27],['chest',-1,.1,-.16,.27],['hips',-1,.03,.12,.27],['chest',1,.115,-.13,.22],['chest',1,-.115,-.15,.22],['hips',1,.09,.13,.24],['hips',1,-.08,.17,.24],['faL',1,0,0,.19],['uaR',1,0,0,.2],['hips',1,-.1,-.12,.24],['hips',-1,.1,-.12,.24]],markBack=v=>(MARK_AT[v.mark||0]||MARK_AT[0])[1]<0;
+/* 자국은 점 하나하나 계산해서 그린다: 외투에 스며 말라붙은 피, 물려 뜯긴 구멍, 그냥 찢긴 옷 */
+const nz=(()=>{const P=new Float32Array(65536);let q=4242;for(let i=0;i<65536;i++)P[i]=(q=q*16807%2147483647)/2147483647;const at=(x,y)=>P[((y&255)<<8)|(x&255)],n=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return(at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b};return(x,y,o=4)=>{let s=0,k=.5;for(;o--;){s+=n(x,y)*k;x=x*2.03+17;y=y*2.03+31;k*=.5}return s}})();
+/* h: 깊이(0 겉면, 1 구멍 속), 색과 투명도를 돌려주는 함수로 칠하고, 깊이 차이로 그림자를 넣는다 */
+function paintMark(x,depth,color){const N=x.canvas.width,I=x.createImageData(N,N),H=new Float32Array(N*N),o=[0,0,0,0];for(let j=0;j<N;j++)for(let i=0;i<N;i++)H[j*N+i]=depth(i/N*2-1,j/N*2-1);
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i,h=H[k],up=H[Math.max(0,j-4)*N+i],dn=H[Math.min(N-1,j+3)*N+i],lf=H[j*N+Math.max(0,i-3)];color(i/N*2-1,j/N*2-1,h,o);const e=Math.min(1,Math.min(i,j,N-1-i,N-1-j)/22),sh=1-Math.max(0,h-up)*.8-Math.max(0,h-lf)*.35+Math.max(0,h-dn)*.55;I.data[k*4]=o[0]*sh;I.data[k*4+1]=o[1]*sh;I.data[k*4+2]=o[2]*sh;I.data[k*4+3]=255*Math.min(1,o[3])*e}
+ x.putImageData(I,0,0)}
+/* 찢긴 가장자리의 실밥 */
+function fray(x,pts,col){let q=91;const r=()=>(q=q*16807%2147483647)/2147483647;for(const[a,b,d]of pts){const l=4+r()*11,t=d+(r()-.5)*1.7;x.strokeStyle=col(r());x.lineWidth=.6+r()*.7;x.beginPath();x.moveTo(a,b);x.quadraticCurveTo(a+Math.cos(t)*l*.5+(r()-.5)*5,b+Math.sin(t)*l*.5+2,a+Math.cos(t)*l+(r()-.5)*3,b+Math.sin(t)*l+3*r());x.stroke()}}
+const edgePts=(x,depth,n)=>{const N=x.canvas.width,P=[];let q=7;const r=()=>(q=q*16807%2147483647)/2147483647;for(let t=0;t<n*400&&P.length<n;t++){const u=r()*1.6-.8,v=r()*1.6-.8,h=depth(u,v);if(h<.35||h>.65)continue;const g=.02,dx=depth(u+g,v)-depth(u-g,v),dy=depth(u,v+g)-depth(u,v-g);P.push([(u+1)/2*N,(v+1)/2*N,Math.atan2(dy,dx)])}return P};
+const MARKS={2:x=>{ /* 어딘가에 걸려 찢긴 옷: 피가 없고, 벌어진 틈으로 안감이 보인다 */
+  const slit=(u,v,X,Y,L,W,T)=>{const c=Math.cos(T),s=Math.sin(T),a=(u-X)*c+(v-Y)*s,b=-(u-X)*s+(v-Y)*c+.05*(nz(a*5+9,X*7+3)-.5),w=W*Math.max(0,1-(a/L)**2)*(.55+.9*nz(a*7+X*30,4));return sst(-.022,.012,w-Math.abs(b))},
+  D=(u,v)=>Math.max(slit(u,v,-.2,-.06,.52,.085,1.2),slit(u,v,.12,.05,.4,.06,1.32),slit(u,v,.37,-.12,.2,.035,1.1));
+  paintMark(x,D,(u,v,h,o)=>{const f=nz(u*60,v*14,2),g=nz(u*9+5,v*9);o[0]=62+46*f;o[1]=56+42*f;o[2]=48+36*f;const dirt=.3*sst(.5,.8,g)*Math.exp(-(u*u+v*v)*5);if(h<.5){o[0]*=.35;o[1]*=.34;o[2]*=.33}o[3]=Math.max(h>.5?1:h*1.3,dirt)});
+  fray(x,edgePts(x,D,120),r=>`rgba(${120+r*70},${116+r*66},${106+r*60},.55)`)},
+ 3:x=>{ /* 물린 자리: 옷이 여러 갈래로 뜯겨 구멍이 나고, 피가 배어 아래로 흘러 말랐다 */
+  const G=[[-.2,-.3,.13,.05,-.5],[-.03,-.36,.12,.055,.1],[.15,-.31,.12,.05,.55],[-.17,-.06,.12,.045,.45],[.02,-.02,.15,.06,-.08],[.19,-.09,.09,.04,-.5],[-.02,-.19,.13,.05,.9]];
+  const hole=(u,v)=>{const a=u+.13*(nz(u*7+3,v*7)-.47),b=v+.13*(nz(u*7+40,v*7+9)-.47),e=.55*(nz(u*19+7,v*19)-.47);let h=0;for(const[X,Y,L,W,T]of G){const c=Math.cos(T),s=Math.sin(T),p=((a-X)*c+(b-Y)*s)/L,q=(-(a-X)*s+(b-Y)*c)/W;h=Math.max(h,sst(1.15,.7,Math.hypot(p,q)+e))}return h};
+  const D=(u,v)=>hole(u,v)*(.7+.3*nz(u*12,v*12));
+  paintMark(x,D,(u,v,h,o)=>{const Y=v+.18,w=.5*(nz(u*2.6+11,v*2.6+2)-.47)+.42*(nz(u*9+31,v*9,4)-.47),run=Math.max(0,Y),drip=Math.max(0,nz(u*7.5+60,v*.35,2)-.36),d=Math.hypot(u*(1+.35*run),Y<0?Y*1.15:run/(1+drip*5))+w,f=nz(u*30,v*30,3),g=nz(u*70,v*70,2),
+    soak=sst(.66,.2,d),core=sst(.5,.12,d),edge=sst(.62,.55,d)*sst(.42,.56,d);
+    o[0]=60-28*core+20*(f-.45);o[1]=13-5*core+8*(f-.45);o[2]=7-3*core+5*(f-.45);o[3]=Math.min(.97,(soak*.95+.16*edge)*(.62+.8*g*(1-core*.6)+.35*core));
+    const dr=nz(u*17+80,v*17,2);if(dr>.6&&d<.95)o[3]=Math.max(o[3],.75*sst(.6,.625,dr));
+    if(h>.25){const m=nz(u*20+4,v*20,4),k=sst(.25,.55,h),gl=sst(.56,.66,nz(u*34,v*26+7,3)),dk=1-.75*sst(.66,.86,h);o[0]=mixv(o[0],(34+58*m)*dk+gl*52,k);o[1]=mixv(o[1],(8+11*m)*dk+gl*26,k);o[2]=mixv(o[2],(5+7*m)*dk+gl*24,k);o[3]=Math.max(o[3],k)}});
+  fray(x,edgePts(x,hole,150),r=>`rgba(${34+r*44},${14+r*18},${14+r*16},.75)`)}};
+/* 그리는 데 시간이 걸려서 불러올 때 미리 그려 둔다 */
+const markCv={};function markArt(m){if(!markCv[m]){const c=document.createElement('canvas');c.width=c.height=384;MARKS[m](c.getContext('2d'));markCv[m]=c}return markCv[m]}
 const tries=()=>3;
 function newVisitor(){const roll=Math.random(),inf=roll<.35,thief=!inf&&roll<.5,p=rnd(PEOPLE.length),r={},mix=['back','ask'].sort(()=>Math.random()-.5);
  mix.forEach(k=>r[k]=1);
@@ -278,7 +293,7 @@ function newVisitor(){const roll=Math.random(),inf=roll<.35,thief=!inf&&roll<.5,
  /* 특기 질문의 반응: 3은 감염자만, 2(얼버무림)는 누구나 가끔 */
  r.skill=inf&&Math.random()<.3?3:Math.random()<(inf?.4:thief?.5:.12)?2:1;
  const q=Math.random(),kind=thief?'fake':inf?(q<.5?'fake':q<.75?'lost':'real'):(q<.12?'lost':'real');
- const patch={side:rnd(2)?1:-1,color:rnd(3)},home=rnd(HOMES.length);return{p,home,mark:rnd(4),g:1+rnd(5),inf,thief,r,patch,cert:makeCert(p,kind,patch,home),seen:[]}}
+ const home=rnd(HOMES.length);return{p,home,mark:rnd(12),g:1+rnd(5),inf,thief,r,cert:makeCert(p,kind,home),seen:[]}}
 function knock(){S.queue=2+rnd(3);S.v=newVisitor();room=0;yaw=0;pitch=0;knockSnd();go('meet')}
 const TALK=[
  ['"이 열차 엔진, 소리가 아직 좋아."','"손주도 기차를 좋아했지."','"바퀴가 얼기 전에 자주 봐줘야 해."'],
@@ -498,7 +513,7 @@ let aimK=0,turnK=0;
 function meetFx(t,dt){if(S.phase!='meet'){act=null;aim=false;aimK=0;gunG.rotation.y=0;turnK=0;return}
  aimK+=((aim?1:0)-aimK)*Math.min(1,dt*6);if(shutter)shutter.position.z=aimK*.38;
  const vp=visG.children[0];if(aimK>.02){cam.position.x+=(1.2-cam.position.x)*aimK;cam.position.y=1.65-.35*aimK;cam.rotation.x+=(-.12-cam.rotation.x)*aimK;
-  if(gun()+evo(gun())!==shownGun){shownGun=gun()+evo(gun());gunG.userData.spin=null;buildGun()}gunG.visible=true;gunG.position.set(.2*(1-aimK),-.15-.4*(1-aimK),-.55);gunG.rotation.x=-.12;muzzle.visible=false}
+  if(gun()+evo(gun())!==shownGun){shownGun=gun()+evo(gun());gunG.userData.spin=null;buildGun()}gunG.visible=true;gunG.position.set(.2*(1-aimK),-.15-.4*(1-aimK),-.55);gunG.rotation.x=-.12;muzzle.visible=false;solveHands(dt)}
  turnK+=((!act&&S.v&&facingBack(S.v)?1:0)-turnK)*Math.min(1,dt*(act?14:4));if(vp)vp.rotation.y=-Math.PI/2+turnK*Math.PI; // 문 앞에서 행동하면 바로 앞으로 돌아선다
  if(!act||!vp)return;const A=act,T=(A.t+=dt),inf=S.v.inf;
  if(A.type=='shoot'){if(!A.done&&T>.12){A.done=true;sfx(1800,.5,1);sfx(90,.8,1);tracer(new THREE.Vector3(4.4,1.1,0));
@@ -579,8 +594,8 @@ function skinZ(k,x,y,s,r=.022){const F=bodyKit(k).F;let z=-9;for(let i=0;i<F.len
 /* 몸 기준 자리에 있는 물건 o 를 뼈에 붙인다 */
 function stick(s,bone,o){const b=s.userData.bone[bone],a=b.userData.at;b.add(o);o.position.x-=a[0];o.position.y-=a[1];o.position.z-=a[2];o.castShadow=true;return o}
 /* 캔버스 그림을 몸의 굴곡에 맞춰 덧댄다 */
-function decal(s,bone,key,paint,cx,cy,w,h,side){const k=s.userData.k,n=8,g=cached('dc'+[k,key,cx,cy],()=>{const g=new THREE.PlaneGeometry(w,h,n,n),P=g.attributes.position,Z=[];for(let i=0;i<P.count;i++)Z.push(skinZ(k,cx+P.getX(i)*side,cy+P.getY(i),side,.03));{const Y=[...Z];for(let i=0;i<Y.length;i++){const c=i%(n+1),r=i/(n+1)|0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const u=c+a,v=r+b;if(u>=0&&v>=0&&u<=n&&v<=n)Z[i]=side>0?Math.max(Z[i],Y[v*(n+1)+u]):Math.min(Z[i],Y[v*(n+1)+u])}}}for(let i=0;i<P.count;i++){const c=i%(n+1),r=i/(n+1)|0;let t=0,q=0;for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const u=c+a,v=r+b;if(u<0||v<0||u>n||v>n)continue;t+=Z[v*(n+1)+u];q++}P.setXYZ(i,cx+P.getX(i)*side,cy+P.getY(i),t/q+side*.02)}g.computeVertexNormals();return g});
- const m=new THREE.Mesh(g,decals[key]||(decals[key]=(()=>{const c=document.createElement('canvas');c.width=c.height=/^mark/.test(key)?256:128;paint(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.anisotropy=4;return lamb({map:t,transparent:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6})})()));m.receiveShadow=true;return stick(s,bone,m)}
+function decal(s,bone,key,paint,cx,cy,w,h,side){const k=s.userData.k,n=8,g=cached('dc'+[k,key,cx,cy,side],()=>{const g=new THREE.PlaneGeometry(w,h,n,n),P=g.attributes.position,Z=[];for(let i=0;i<P.count;i++)Z.push(skinZ(k,cx+P.getX(i)*side,cy+P.getY(i),side,.03));{const Y=[...Z];for(let i=0;i<Y.length;i++){const c=i%(n+1),r=i/(n+1)|0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const u=c+a,v=r+b;if(u>=0&&v>=0&&u<=n&&v<=n)Z[i]=side>0?Math.max(Z[i],Y[v*(n+1)+u]):Math.min(Z[i],Y[v*(n+1)+u])}}}for(let i=0;i<P.count;i++){const c=i%(n+1),r=i/(n+1)|0;let t=0,q=0;for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const u=c+a,v=r+b;if(u<0||v<0||u>n||v>n)continue;t+=Z[v*(n+1)+u];q++}P.setXYZ(i,cx+P.getX(i)*side,cy+P.getY(i),t/q+side*.02)}g.computeVertexNormals();return g});
+ const m=new THREE.Mesh(g,decals[key]||(decals[key]=(()=>{const c=document.createElement('canvas');c.width=c.height=/^mark/.test(key)?384:128;paint(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.anisotropy=4;return lamb({map:t,transparent:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6})})()));m.receiveShadow=true;return stick(s,bone,m)}
 const decals={};
 const driver=(g,x,y,z)=>{const o=new THREE.Object3D();o.position.set(x,y,z);g.add(o);return o};
 /* ---------- 몸놀림 ----------
@@ -670,9 +685,8 @@ function person(w,v,kit){const g=new THREE.Group(),who=PEOPLE.findIndex(q=>q[0]=
  const s=makeBody(k,{eye:c('eye')==2?[.85,.12,.1,.62]:c('eye')==3?[.8,.86,.84,.86]:undefined}),b=s.userData.bone,pt=g.userData.pt=g.children.slice(0,7);g.add(s);g.userData.body=s;
  shade(g,1.15,.95,0,.03,0);const open=c('ask')==3?.34:0;
  puppet(g,()=>livePerson(g,b,open));
- if(v&&v.patch)decal(s,'hips','patch'+v.patch.color,x=>{x.fillStyle=PATCH[v.patch.color];x.fillRect(8,8,112,112);for(let i=0;i<900;i++){x.fillStyle=`rgba(${i%2?255:0},${i%2?255:0},${i%2?255:0},.09)`;x.fillRect(8+Math.random()*110,8+Math.random()*110,1+i%5,1+i%3)}x.strokeStyle='rgba(240,230,205,.85)';x.lineWidth=3;x.setLineDash([9,7]);x.strokeRect(13,13,102,102)},v.patch.side*.1,b.hips.userData.at[1]+.1,.14,.14,-1);
- if(v&&v.seen.includes('back')){const m=v.r.back,y=b.neck.userData.at[1];
-  if(MARKS[m]){const[X,Y]=MARK_AT[v.mark||0],nape=!(v.mark||0);decal(s,'chest','mark'+m,MARKS[m],X,y+Y-(nape?.07:.02),.25,.25,-1)}}
+ if(v&&MARKS[v.r.back]&&(!markBack(v)||v.seen.includes('back'))){const m=v.r.back,[bn,side,X,Y,z]=MARK_AT[v.mark||0]||MARK_AT[0],A=b[bn].userData.at,arm=/^[uf]a/.test(bn),E=arm?b[(bn[0]=='u'?'fa':'ha')+bn[2]].userData.at:null;
+  decal(s,bn,'mark'+m,x=>x.drawImage(markArt(m),0,0),arm?(A[0]+E[0])/2:X,arm?A[1]+(E[1]-A[1])*.5:(bn=='chest'?b.neck.userData.at[1]:A[1])+Y,z,z,side)}
  if(v&&v.seen.includes('cert')&&!v.cert.lost){/* 뒤돌아 있으면 등 뒤로 내민다 */const back=facingBack(v);hold(g,back?'R':'L',back?[.62,0,.0]:[-.42,0,.1],back?[-.12,0,0]:[-1.35,0,-.1],p=>{const m=new THREE.Mesh(cached('cert',()=>new THREE.PlaneGeometry(.29,.21,6,1)),lamb({map:certTex(v.cert),side:THREE.DoubleSide,roughness:.9}));m.position.copy(p);if(back){m.rotation.set(-.25,Math.PI,.06);m.position.z-=.07}else{m.rotation.set(-.12,-.1,.05);m.position.z+=.05;m.position.y+=.05}return m})}
  return g}
 /* 손에 물건을 쥐인다: 팔 자세를 잡은 뒤, 손 자리에 만든 물건을 손뼈에 붙인다 */
@@ -909,15 +923,17 @@ function beltMove(d){const b=gunG.userData.belt;if(!b)return;beltPh=(beltPh+d)%1
 function eject(){if(fx.length>90)return;const p=gunG.localToWorld(new THREE.Vector3(.05,.09,-.03)),r=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),u=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1),
  v=r.multiplyScalar(.15+Math.random()*.45).addScaledVector(u,1+Math.random()*.5),m=box(scene,.022,.022,.062,0xb08a48,p.x,p.y,p.z);m.rotation.set(Math.random()*3,Math.random()*3,0);fx.push({m,t:.6,vx:v.x,vy:v.y,vz:v.z,spin:14})}
 /* 총 동작: 쏜 뒤 펌프·노리쇠 당기기, 장전 때 총 기울이고 탄창 갈기 */
+/* 총을 꺼내 들기: 아래에서 올라오며 앞을 겨눈다 */
+let drawT=0,drawKey='';function drawAnim(dt){const g=S.phase=='fight'?gkey():'';if(g!==drawKey){drawKey=g;drawT=still()?0:1}drawT=Math.max(0,drawT-dt/.42);if(!drawT)return;const e=drawT*drawT*(3-2*drawT);gunG.position.y-=.42*e;gunG.position.x+=.05*e;gunG.rotation.x-=.75*e;gunG.rotation.z-=.35*e}
 function gunAnim(){const u=gunG.userData,k=gun(),bump01=(x)=>x>0&&x<1?Math.sin(x*Math.PI):0,slide=(m,dx,dy,dz)=>{if(!m)return;const b=m.userData.base||(m.userData.base=m.position.clone());m.position.set(b.x+dx,b.y+dy,b.z+dz)};
  const r=reloadT>0?1-reloadT/reloadD:0,d=reloadT>0?Math.min(1,r/.15,(1-r)/.15):0,shot=bump01((cycT-.14)/.34),rack=bump01((r-.76)/.2);
- gunG.rotation.z=-d*(k=='shotgun'?.3:.85);if(k!='shotgun')gunG.position.x-=d*.04;gunG.position.y-=d*(k=='shotgun'?-.04:-.11)+(overheated&&k=='smg'&&evo(k)?.07:0);gunG.rotation.x-=d*(k=='shotgun'?.3:-.12)+(overheated&&k=='smg'&&evo(k)?.3:0);
+ const T0=u.cell||u.cyl||k=='pistol'?.85:k=='shotgun'?.75:.42;gunG.rotation.z=-sst(0,1,d)*T0;if(k!='shotgun')gunG.position.x-=d*.04;gunG.position.y-=d*(k=='shotgun'?-.04:-.11)+(overheated&&k=='smg'&&evo(k)?.07:0);gunG.rotation.x-=d*(k=='shotgun'?.3:-.12)+(overheated&&k=='smg'&&evo(k)?.3:0);
  if(k=='shotgun'){const two=!!evo(k),n=two?2:4,ph=reloadT>0&&r<.7?r/.7*n%1:-1;gunG.position.y+=ph>.6?Math.sin((ph-.6)/.4*Math.PI)*.022:0;
   /* 탄 넣기: 산탄총은 한 알씩, 화염 산탄총은 두 알씩 */
-  if(u.shells){u.shells.visible=ph>=0&&ph<.82;const q=Math.min(1,Math.max(0,ph)/.72);u.shells.position.set(-.2+.13*q,.1-.08*q,-.14+.06*q)}slide(u.pump,0,0,Math.max(shot,rack)*.13)}
- if(u.mag!==u.bolt)slide(u.mag,0,-bump01((r-.1)/.65)*.16,0);slide(u.slide,0,0,Math.max(k=='pistol'?bump01(cycT/.16):0,rack)*(k=='pistol'?.09:.07));slide(u.bolt,0,shot*.02+(u.mag===u.bolt?bump01((r-.1)/.65)*.17:0),shot*.12+rack*(u.mag===u.bolt?0:.12));
+  if(u.shells){const q=sst(.08,.55,ph)-sst(.8,1,ph),push=sst(.52,.74,ph);u.push=ph>=0?push:0;u.shells.visible=ph>.06&&ph<.76;u.shells.position.set(-.17*(1-q),-.06-.33*(1-q),-.0+.1*(1-q)-(ph<.8?.075*push:0))}slide(u.pump,0,0,Math.max(shot,rack)*.13)}
+ if(u.mag&&k!='pistol'){const a=reloadT>0?sst(.1,.34,r)-sst(.4,.62,r):0,jog=reloadT>0?bump0((r-.62)/.07)*.012:0;slide(u.mag,-.16*a,-.02*Math.min(1,a*8)-.5*a-jog,.08*a);u.mag.rotation.z=-.35*a}slide(u.slide,0,0,Math.max(k=='pistol'?bump01(cycT/.16):0,rack)*(k=='pistol'?.09:.07));slide(u.bolt,0,shot*.02+(u.mag===u.bolt?bump01((r-.1)/.65)*.17:0),shot*.12+rack*(u.mag===u.bolt?0:.12));
  if(u.rifle){const p=reloadT>0?(r-.68)/.3:(cycT-.22)/.75,on=p>0&&p<1,c=x=>Math.min(1,Math.max(0,x)),lift=on?c(p/.2)-c((p-.8)/.2):0,pull=on?c((p-.2)/.22)-c((p-.55)/.22):0;
-  u.rifle.userData.hd.rotation.z=-.45+1.5*lift;u.rifle.position.z=.14+pull*.13;if(u.rh)u.rh.position.set(lift*.075,lift*.15,(pull+lift*.1)*.13);
+  u.rifle.userData.hd.rotation.z=-.45+1.5*lift;u.rifle.position.z=.14+pull*.13;u.rifle.userData.w=on?sst(0,.16,p)*(1-sst(.84,1,p)):0;
   if(on){const w=Math.min(1,p/.18,(1-p)/.18);gunG.rotation.z+=w*.42;gunG.rotation.x+=w*.06;gunG.position.x-=w*.07;gunG.position.y+=w*.035+pull*.012;gunG.position.z-=pull*.02}
   if(pull>.8){if(!u.spent){u.spent=1;eject()}}else if(!on)u.spent=0}
  if(u.cell){ /* 레일건: 빈 셀이 튕겨 나가 떨어지고 → 손으로 새 셀을 가져와 위에서 끼운다 */
@@ -933,7 +949,7 @@ function gunAnim(){const u=gunG.userData,k=gun(),bump01=(x)=>x>0&&x<1?Math.sin(x
    else{const q=ss(c((r-.86)/.11));hx=-.38*q;hy=-.16*q;hv=q<1}
    const push=bump01((r-.79)/.13);gunG.position.y-=push*.032;gunG.rotation.x-=push*.1}
   u.cell.visible=v;u.cell.position.set(x,.012+y,.05);u.cell.rotation.z=tilt;u.cell.userData.full.visible=on;u.cell.userData.empty.visible=!on;
-  u.hand.visible=hv;u.hand.position.set(hx,.012+hy,.05)}
+  u.hand.visible=false}
  if(u.cyl){ /* 매그넘: 약실을 젖히고 → 총을 아래로 털어 떨어뜨린 뒤 → 새 약실을 밀어 끼우고 탁 닫는다 */
   let x=0,y=0,tumble=0,v=true;if(reloadT>0){const c=q=>Math.min(1,Math.max(0,q));
    /* 먼저 총을 눕혀 약실 쪽이 아래를 보게 한 뒤, 아래로 탁탁 털면 약실이 밑으로 빠져 떨어진다 */
@@ -948,34 +964,57 @@ function gunAnim(){const u=gunG.userData,k=gun(),bump01=(x)=>x>0&&x<1?Math.sin(x
    const snap=bump01((r-.71)/.12);gunG.rotation.z-=snap*.4;gunG.position.x-=snap*.025;gunG.position.y+=snap*.02}
   u.cyl.visible=v;u.cyl.position.x=x;u.cyl.position.y=y;u.cyl.rotation.x=tumble}
  handAnim(u,k,r)}
-function handAnim(u,k,r){const lh=u.lh;if(!lh)return;const rest=LHAND[k+(evo(k)?'+':'')],c=q=>Math.min(1,Math.max(0,q));let x,y,z,show=!!rest;const bump01=q=>q>0&&q<1?Math.sin(q*Math.PI):0;if(rest)[x,y,z]=rest;
- if(k=='pistol'&&!evo(k)&&u.mag){ /* 권총: 빈 탄창이 손잡이 밑으로 빠져 떨어지고 → 왼손이 새 탄창을 밑에서 밀어 넣고 탁 친다 */
-  const m=u.mag,b=m.userData.base||(m.userData.base=m.position.clone()),ss=q=>q*q*(3-2*q);let mx=0,my=0,tilt=0,v=true,hx=0,hy=0,hv=false;
-  if(reloadT>0){const d=c(Math.min(r/.15,(1-r)/.15));gunG.rotation.z+=d*.4;gunG.rotation.x+=d*.28;gunG.position.y+=d*.035;gunG.position.x-=d*.03;
+/* 권총 탄창의 움직임 */
+function handAnim(u,k,r){const c=sat;if(k!='pistol'||evo(k)||!u.mag)return;const bump01=bump0;
+ { /* 빈 탄창이 손잡이 밑으로 빠져 떨어지고, 새 탄창을 밑에서 밀어 넣은 뒤 탁 친다 */
+  const m=u.mag,b=m.userData.base||(m.userData.base=m.position.clone()),ss=q=>q*q*(3-2*q);let mx=0,my=0,tilt=0,v=true;
+  if(reloadT>0){const d=ss(c(Math.min(r/.17,(1-r)/.17)));gunG.rotation.z+=d*.4;gunG.rotation.x+=d*.28;gunG.position.y+=d*.035;gunG.position.x-=d*.03;
    if(r<.1){}
    else if(r<.2)my=-.09*c((r-.1)/.1);
    else if(r<.42){const q=(r-.2)/.22;my=-.09-.12*q-.6*q*q;mx=-.05*q;tilt=q*1.3}
-   else if(r<.48)v=false;
-   else if(r<.7){const q=ss(c((r-.48)/.22));mx=-.17*(1-q);my=-.13-.24*(1-q);tilt=-.35*(1-q);hv=true}
-   else if(r<.8){my=-.13*(1-ss(c((r-.7)/.1)));hv=true}
-   else hv=r<.99;
-   const slap=bump01((r-.78)/.1);gunG.position.y+=slap*.03;gunG.rotation.x+=slap*.12;
-   hx=mx;hy=my;if(r>=.8){const q=ss(c((r-.87)/.12));hx=-.22*q;hy=-.04*(1-bump01((r-.8)/.07))-.3*q} /* 탄창은 꽂힌 채 손만 탁 치고 빠진다 */}
+   else if(r<.5)v=false;
+   else if(r<.7){const q=ss(c((r-.46)/.24));mx=-.2*(1-q);my=-.13-.4*(1-q);tilt=-.35*(1-q)}
+   else if(r<.8)my=-.13*(1-ss(c((r-.7)/.1)));
+   const slap=bump01((r-.8)/.09);gunG.position.y+=slap*.03;gunG.rotation.x+=slap*.12}
   m.visible=v;m.position.set(b.x+mx,b.y+my,b.z);m.rotation.z=tilt;
-  if(reloadT>0&&u.slide){const sb=u.slide.userData.base;u.slide.position.z=sb.z+.09*c((r-.1)/.06)*(1-c((r-.91)/.03))} /* 빈 총은 슬라이드가 뒤에 걸렸다가, 장전 끝에 철컥 닫힌다 */
-  lh.visible=hv;if(hv)lh.position.set(b.x+hx-.005,b.y+hy-.09,b.z);return}
- if(k=='shotgun')z+=(u.pump?u.pump.position.z-u.pump.userData.base.z:0);
- if(reloadT>0){const w=c(Math.min(r/.1,(1-r)/.14)),go=(tx,ty,tz)=>{if(!rest){x=tx-.12;y=ty-.22;z=tz}x+=(tx-x)*w;y+=(ty-y)*w;z+=(tz-z)*w;show=true};
-  if(u.cell){x-=.3*c(r/.3);y-=.3*c(r/.3);show=r<.45}
-  else if(u.cyl){if(r>.53&&r<.92){const q=c((r-.77)/.15),p=u.cyl.position;x=p.x-.05-.25*q;y=p.y-.055-.28*q;z=p.z;show=true}}
-  else if(u.shells){if(u.shells.visible){const p=u.shells.position;go(p.x-.035,p.y-.04,p.z+.03)}}
-  else if(u.mag&&u.mag!==u.bolt){const p=u.mag.position;go(p.x-.01,p.y-(k=='smg'?.115:.085),p.z)}}
- lh.visible=show;if(show)lh.position.set(x,y,z)}
+  if(reloadT>0&&u.slide){const sb=u.slide.userData.base;u.slide.position.z=sb.z+.09*c((r-.1)/.06)*(1-c((r-.93)/.03))} /* 빈 총은 슬라이드가 뒤에 걸렸다가, 장전 끝에 철컥 닫힌다 */
+ }}
 const LHAND={shotgun:[0,-.075,-.28],'shotgun+':[0,-.108,-.27],smg:[0,-.045,-.25],'smg+':[0,-.11,-.07],sniper:[0,-.05,-.24],'sniper+':[0,-.085,-.11]};
-function addHands(k){if(!dataReady||noHands)return;const V=(x,y,z)=>new THREE.Vector3(x,y,z),rh=new THREE.Group();gunG.add(rh);
- poseArm(realArm(rh,false,.88),V(.42,-.6,.62),V(.25,-.36,.42),V(.036,-.1,.205),V(-.06,.12,-1),V(-1,-.06,.05),[.7,.75,1.25,1.3,1.35]);gunG.userData.rh=rh;if(k=='pistol')rh.position.set(0,.022,0);
- const lh=new THREE.Group(),rest=LHAND[k+(evo(k)?'+':'')];gunG.add(lh);poseArm(realArm(lh,true,.88),V(-.55,-.55,.5),V(-.3,-.32,.33),V(-.075,-.035,.085),V(.62,.12,-.75),V(.05,1,.1),[-.1,.75,.8,.85,.9]);
- if(rest)lh.position.set(...rest);lh.visible=!!rest;gunG.userData.lh=lh}
+/* ---------- 내 손 ----------
+   손목이 갈 자리와 손가락 모양만 정하면, 어깨는 몸에 붙인 채 팔꿈치가 알아서 굽는다.
+   자세: w 손목 자리, f 손가락 방향, n 손바닥이 보는 방향, c 손가락 굽힘 [엄지, 검지, 중지, 약지, 새끼]. 총 기준, cam 이면 눈 기준 */
+const HV=(a)=>new THREE.Vector3(...a),mixP=(A,B,k)=>k<=0?A:k>=1?B:{w:A.w.clone().lerp(B.w,k),f:A.f.clone().lerp(B.f,k),n:A.n.clone().lerp(B.n,k),c:A.c.map((v,i)=>mixv(v,B.c[i],k))},hp=(w,f,n,c)=>({w:HV(w),f:HV(f),n:HV(n),c});
+const HOLD=[.3,1.05,1.12,1.16,1.18],PINCH=[.7,.8,.95,1.1,1.2],PUSH=[.1,.22,.2,.24,.32],LOOSE=[.1,.4,.45,.5,.6];
+/* 앞손: 총열 덮개를 밑에서 받쳐 쥔다. 권총은 두 손으로 감싼다 */
+const under=(x,y,z,c=HOLD)=>hp([x-.075,y-.035,z+.085],[.62,.12,-.75],[.05,1,.1],c);
+const LREST={pistol:()=>hp([-.07,-.125,.19],[.42,.16,-.9],[.88,.12,.4],[.12,.95,1,1.05,1.1]),'pistol+':()=>hp([-.07,-.13,.19],[.42,.16,-.9],[.88,.12,.4],[.12,.95,1,1.05,1.1])};
+function addHands(k){if(!dataReady||noHands)return;const mk=left=>{const g=new THREE.Group();gunG.add(g);return longSleeve(realArm(g,left,.88))};gunG.userData.rh=mk(false);gunG.userData.lh=mk(true);gunG.userData.hs=null}
+/* 눈 기준 자세를 총 기준으로 바꾼다 */
+const gInv=new THREE.Matrix4();function fromCam(P){return{w:P.w.clone().applyMatrix4(gInv),f:P.f.clone().transformDirection(gInv),n:P.n.clone().transformDirection(gInv),c:P.c}}
+const POUCH=()=>fromCam(hp([-.2,-.6,-.28],[.35,.1,-.9],[.3,.9,.1],PINCH));
+function solveArm(m,P,sh,out){const D=m.userData,at=n=>HV(D.bone[n].userData.at),l1=D.l1||(D.l1=at('ha').distanceTo(at('fa'))*D.size),l2=D.l2||(D.l2=at('fa').distanceTo(at('ua'))*D.size),d=P.w.clone().sub(sh),L=d.length();d.normalize();const a=Math.min(l2,Math.max(-l2,(l2*l2-l1*l1+L*L)/(2*L))),h=Math.sqrt(Math.max(0,l2*l2-a*a)),q=out.clone().addScaledVector(d,-out.dot(d)).normalize(),el=L<l1+l2?sh.clone().addScaledVector(d,a).addScaledVector(q,h):P.w.clone().addScaledVector(d,-l1).addScaledVector(q,.03);
+ poseArm(m,sh,el,P.w,P.f.clone().normalize(),P.n.clone().normalize(),P.c)}
+function solveHands(dt){const u=gunG.userData;if(!u.rh||!gunG.visible)return;gunG.updateMatrix();gInv.copy(gunG.matrix).invert();const k=gun(),r=reloadT>0?1-reloadT/reloadD:0,[L,Rr]=handPose(u,k,r),s=u.hs||(u.hs={l:[...L.c],r:[...Rr.c]}),q=1-Math.exp(-dt*22);
+ /* 손가락은 하나씩 조금 늦게 따라온다 */
+ for(let i=0;i<5;i++){s.l[i]+=(L.c[i]-s.l[i])*q*(1-i*.09);s.r[i]+=(Rr.c[i]-s.r[i])*(i==1?1-Math.exp(-dt*45):q)}L.c=s.l;Rr.c=s.r;
+ solveArm(u.lh,L,HV([-.3,-.6,.12]).applyMatrix4(gInv),HV([-.75,-1,.1]).transformDirection(gInv));solveArm(u.rh,Rr,HV([.4,-.6,.16]).applyMatrix4(gInv),HV([.7,-1,.1]).transformDirection(gInv))}
+function handPose(u,k,r){const e=!!evo(k),key=k+(e?'+':''),on=reloadT>0,R0=LREST[key],lh=LHAND[key],pz=u.pump?u.pump.position.z-(u.pump.userData.base||u.pump.position).z:0,br=Math.sin(clockT/900)*.04;
+ const rest=R0?R0():under(lh[0],lh[1],lh[2]+pz,HOLD.map((v,i)=>v+br+(pz>.01&&i?.1:0)));let L=rest;const seg=(a,b)=>sst(a,b,r);
+ if(on){
+  if(k=='pistol'&&!e){const m=u.mag.position,H=hp([m.x-.08,m.y-.115,m.z+.075],[.6,.3,-.7],[.1,1,.05],PINCH),slap=r>=.8?bell(r,.835,.03):0,S=hp([-.07,u.mag.userData.base.y-.15+.05*slap-.04*seg(.86,.92),u.mag.userData.base.z+.09],[.6,.2,-.75],[.1,1,.05],PUSH);
+   L=mixP(rest,POUCH(),seg(.04,.2));L=mixP(L,H,seg(.4,.52));L=mixP(L,S,seg(.76,.82));L=mixP(L,rest,seg(.87,1))}
+  else if(u.cyl){const p=u.cyl.position,H=hp([p.x-.115,p.y-.05,p.z+.085],[.75,.2,-.6],[.5,.8,-.1],[.55,.75,.8,.85,.95]),S=hp([-.13,-.03,.05],[.75,.15,-.6],[.95,.25,.1],PUSH);
+   L=mixP(rest,POUCH(),seg(.02,.14));L=mixP(L,H,seg(.46,.58));L=mixP(L,S,seg(.76,.82));L=mixP(L,rest,seg(.86,1))}
+  else if(u.cell){const p=u.cell.position,H=hp([p.x-.08,p.y+.0,p.z+.1],[.18,.35,-1],[1,-.1,.15],[.5,.6,.7,.8,.8]);const S=hp([-.03,.11,.15],[.15,-.12,-1],[.1,-1,-.05],PUSH);
+   L=mixP(rest,POUCH(),seg(.03,.2));L=mixP(L,H,seg(.44,.54));L=mixP(L,S,seg(.8,.86));L=mixP(L,rest,seg(.89,1))}
+  else if(u.shells){const p=u.shells.position,H=hp([p.x-.07,p.y-.055,p.z+.1],[.5,.35,-.8],[.35,.9,.1],[.45+.3*(u.push||0),.75,.85,1.05,1.15]);L=mixP(rest,H,seg(.0,.07)*(1-seg(.68,.77)))}
+  else if(u.mag){const p=u.mag.position,H=hp([p.x-.085,p.y-(k=='smg'?.05:.03),p.z+.075],[.72,.05,-.65],[.75,.55,-.1],[.6,.9,.95,1,1.05]),C=hp([-.1,.045,-.25+.05*bump0((r-.8)/.12)],[.7,.25,-.6],[.6,-.75,-.2],[.4,1.1,1.15,1.2,1.2]);
+   L=mixP(rest,H,seg(.02,.1));if(k=='smg'){L=mixP(L,C,seg(.71,.78));L=mixP(L,rest,seg(.92,1))}else L=mixP(L,rest,seg(.64,.76))}}
+ /* 오른손: 검지는 방아쇠울 옆에 펴 두었다가 쏠 때만 당긴다 */
+ const fire=k=='smg'&&held&&flash>-.12&&!on?1:cycT<.13?1:0,y=k=='pistol'?.022:0;let Rr=hp([.036,-.1+y,.205],[-.06,.12,-1],[-1,-.06,.05],[.62+.1*fire,on?.35:.62+.42*fire,1.25+.05*fire,1.3,1.35]);
+ if(u.rifle){const b=u.rifle,z=b.userData.hd.rotation.z,K=b.position,G=b.userData.w||0,H=hp([K.x+.077*Math.cos(z)+.05,K.y+.077*Math.sin(z)-.012,K.z+.03+.088],[-.4,.06,-.9],[-.8,-.35,.3],[.5,.95,1.15,1.25,1.3]);Rr=mixP(Rr,H,G)}
+ return[L,Rr]}
+const bump0=q=>q>0&&q<1?Math.sin(q*Math.PI):0;
 /* 손잡이: 뒤로 조금 누운 옆모습 */
 const GRIP=[[.062,-.03],[.15,-.03],[.156,-.06,.146,-.045],[.172,-.185,.166,-.12],[.163,-.2,.175,-.2],[.108,-.2],[.098,-.188,.098,-.2],[.078,-.09,.094,-.13],[.062,-.055,.072,-.06]];
 function buildGun(){gunG.clear();const u=gunG.userData;for(const k of['belt','cyl','pump','mag','slide','bolt','shells','rifle','cell','hand'])u[k]=null;const k=gun(),p=gunG;let tip=-.45;
@@ -1237,11 +1276,10 @@ function stationFx(t,dt){if(!isAnim()){if(sitArms)sitArms.visible=false;station.
  /* 레버 앞에 서서: 들어올 때는 앞창을 보다가 옆창으로, 나갈 때는 옆창에서 앞창으로 고개를 돌린다 */
  sitArms.visible=true;
  /* 레버를 잡은 손: 들어올 때는 당겨서 제동, 나갈 때는 밀어서 출발 */
- if(lever){const r=inb?-.3+1*ease((arrT-(ARR-2.6))/1.6):.7-1*ease((arrT-.35)/.8);lever.rotation.x=r;
-  sitArms.children[0].position.set(0,.48*(Math.cos(r)-Math.cos(.2)),.48*(Math.sin(r)-Math.sin(.2)))}
+ if(lever){const r=inb?-.3+1*ease((arrT-(ARR-2.6))/1.6):.7-1*ease((arrT-.35)/.8);lever.rotation.x=r;}
  const turn=ease(inb?(arrT-2.2)/2.6:(arrT-2.4)/2.2),look=inb?turn:1-turn,jolt=inb&&run>=1?Math.sin(Math.min(1,(arrT-(ARR-1))/.5)*Math.PI):0,lurch=!inb&&arrT>.8&&arrT<1.4?Math.sin((arrT-.8)/.6*Math.PI):0;
  cam.position.set(.98+.05*look,1.72+bump*.03,-1.22-jolt*.12+lurch*.07);cam.rotation.set(-.25+.15*look-jolt*.04+lurch*.03,-.06-.95*look,0);cam.fov=70;cam.updateProjectionMatrix();
- cv.style.opacity=inb?Math.min(1,arrT/.35):1;
+ if(sitArms.children[0]&&lever)leverHand(sitArms.children[0],1,1);cv.style.opacity=inb?Math.min(1,arrT/.35):1;
  if(k>=1)finishAnim()}
 /* 처음 보이는 물건 때문에 돌아볼 때 멈칫하지 않게, 암전 중에 한 번 다 그려 둔다 */
 var warmed=false;
@@ -1450,7 +1488,7 @@ function draw(t,dt){clockT=t;const w=cv.clientWidth,h=cv.clientHeight,pr=R.getPi
   if(S.phase=='fight'&&(held&&!(overheated&&gun()=='smg')||flash>-.25)){u.stop=null;r.z+=Math.min(.45,dt*gunSpinV)}
   else{const st=Math.PI/3,K=2.8;if(u.stop==null)u.stop=gunSpinV<.01&&Math.abs(r.z/st-Math.round(r.z/st))<1e-3?r.z:Math.ceil((r.z+Math.max(gunSpinV,3)/K)/st)*st;
    const left=u.stop-r.z;if(left<.004){r.z=u.stop;gunSpinV=0}else{r.z+=left*Math.min(1,dt*K);gunSpinV=(u.stop-r.z)*K}}}if(flash>-.25)beltMove(dt*gunSpinV*.7);
- gunG.visible=run;gunG.position.set(.2+kick*.012,-.2-bump*.012+kick*.035,-.5+kick*.13);gunG.rotation.x=kick*.38;if(gun()!='pistol'){gunG.position.x+=.03;gunG.position.y+=.03;gunG.position.z-=.24;gunG.rotation.y=.05}else{gunG.rotation.y=0;gunG.position.x-=.04;gunG.position.y+=.06;gunG.position.z-=.08}gunAnim();if(run)gunFeel(t,dt);muzzle.visible=flash>0;
+ gunG.visible=run;gunG.position.set(.2+kick*.012,-.2-bump*.012+kick*.035,-.5+kick*.13);gunG.rotation.x=kick*.38;if(gun()!='pistol'){gunG.position.x+=.03;gunG.position.y+=.03;gunG.position.z-=.24;gunG.rotation.y=.05}else{gunG.rotation.y=0;gunG.position.x-=.04;gunG.position.y+=.06;gunG.position.z-=.08}gunAnim();drawAnim(dt);if(run)gunFeel(t,dt);solveHands(dt);muzzle.visible=flash>0;
  const a=snow.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt,z=a.getZ(i)+dt*(run&&!(S.brk&&S.brk.on)?7:.2);if(y<-1)y+=6;if(z>90)z-=105;a.setY(i,y);a.setZ(i,z)}a.needsUpdate=true;
  for(const[z,m]of zm)if(!Z.includes(z)){zm.delete(z);if(S.phase=='crash')scene.remove(m);else{dying.push({m,t:0,in:!!z.in,kind:z.kind,x:m.position.x,y:m.position.y,ry:m.rotation.x,v:Math.random()<.6?0:1});if(S.phase=='fight')deathCry()}}
  for(const d of[...dying]){d.t+=dt;const big=d.kind=='boss',wolf=d.kind=='runner',D=big?1.7:.95,k=Math.min(1,d.t/D),m=d.m,u=m.userData,end=d.in?2.6:big?2.8:1.7,out=d.x>0?1:-1;u.die=Math.max(1e-3,k);u.dv=d.v;for(const c of m.children)if(c.material==shadeM)c.visible=false;
@@ -1503,22 +1541,27 @@ function buildShelter(){shelter=new THREE.Group();scene.add(shelter);const C=0x5
  arms=new THREE.Group();sitArms=new THREE.Group();hand=new THREE.Group();scene.add(arms,sitArms,hand);arms.visible=sitArms.visible=hand.visible=false;
  eye=document.createElement('div');eye.style.cssText='position:absolute;inset:0;pointer-events:none;background:#000;opacity:0';$('wrap').append(eye)}
 /* 자료가 도착한 뒤에 내 팔을 만든다 */
-function buildArms(){const V=(x,y,z)=>new THREE.Vector3(x,y,z),D=V(0,-1,0);
- poseArm(realArm(arms,true,1.12),V(-1.2,.9,-1.82),V(-1.15,.93,-2.32),V(-.86,.955,-2.43),V(1,-.05,-.12),D,[0,.1,.1,.15,.2]);poseArm(realArm(arms,false,1.12),V(-.3,.92,-1.82),V(-.36,.96,-2.4),V(-.64,1.035,-2.42),V(-1,-.12,.1),D,[0,.1,.15,.1,.2]);
- /* 레버 앞에 앉아 손잡이를 쥔 자세 */
- {const g=new THREE.Group();sitArms.add(g);poseArm(longSleeve(realArm(g,false,1.2)),V(1.55,.55,-1.75),V(1.36,1.12,-1.93),V(1.27,1.405,-2.225),V(-.08,-.25,-1),V(0,-1,.25),[.5,1,1,1,1])}
+function buildArms(){markArt(2);markArt(3);
+ longSleeve(realArm(arms,true));longSleeve(realArm(arms,false));longSleeve(realArm(sitArms));
  longSleeve(realArm(hand))}
 /* 레버 밀기: 화면 아래에서 손이 올라와 잡고, 몸을 실어 민 뒤, 다시 아래로 거둔다. 어깨는 카메라를 따라간다 */
 const ease=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)};
-function reachArm(T){hand.visible=dataReady&&!!lever&&T>1.6&&T<4.3;if(!hand.visible)return;
- lever.updateWorldMatrix(true,false);const V=(x,y,z)=>new THREE.Vector3(x,y,z),at=(x,y,z)=>cam.position.clone().add(V(x,y,z));
- const reach=ease((T-1.65)/.85),back=ease((T-3.45)/.75),e=reach*(1-back),grip=lever.localToWorld(V(.01,.51,0)),rest=at(.34,-.95,-.1);
- const h=rest.lerp(grip,e);h.y+=Math.sin(Math.PI*e)*.14;
- const sh=at(.27,-.4,.1),wr=h.clone().add(V(0,.035,.075)),d=wr.clone().sub(sh),len=d.length(),half=Math.max(.56,len/2+.01);
- const el=sh.clone().addScaledVector(d,.5).add(V(.75,-.65,0).normalize().multiplyScalar(Math.sqrt(Math.max(0,half*half-len*len/4))));
- poseArm(hand.children[0],sh,el,h.clone().add(V(.02,.05,.1)),V(-.05,-.3,-1),V(0,-1,.3),[e,e,e,e,e].map(k=>k*.95))}
+/* 레버를 쥔 오른손: 어깨는 몸 쪽 아래에 있어 아래팔이 밑에서 올라오고, 손등이 위로 보인다.
+   e: 뻗은 정도, c: 쥔 정도. 손가락은 새끼부터 차례로 감긴다 */
+function leverHand(m,e,c,push=0){lever.updateWorldMatrix(true,false);const grip=lever.localToWorld(HV([.0,.48,0])),q=cam.position,k=1-e,w=grip.clone().add(HV([.022,-.04+.05*(1-c)*e,.086+.02*(1-c)])),rest=HV([q.x+.36,q.y-1.0,q.z-.12]),h=rest.lerp(w,e);h.y+=Math.sin(Math.PI*e)*.1;h.x+=Math.sin(Math.PI*e)*.06;
+ const g=i=>.12+sst(i*.09,.62+i*.09,c)*[.75,1.0,1.08,1.12,1.16][i];solveArm(m,{w:h,f:HV([-.12,.74*e-.1*k,-.66-.3*k]),n:HV([-.05,-.66-.3*k,-.75*e]),c:[g(0),g(4)*.92,g(3),g(2),g(1)*1.02]},HV([q.x+.36,q.y-.86,q.z-.2-.12*push]),HV([.42,-1,.35]))}
+function reachArm(T){hand.visible=dataReady&&!!lever&&T>1.6&&T<4.35;if(!hand.visible)return;const reach=ease((T-1.65)/.75),back=ease((T-3.6)/.7);leverHand(hand.children[0],reach*(1-back),ease((T-2.3)/.28)*(1-ease((T-3.42)/.25)),ease((T-2.6)/.7))}
+/* 자다가 일어나는 손: 손가락이 꿈틀 → 두 손을 풀어 책상을 짚고 밀며 일어남 → 오른손으로 눈을 비비고 내림 */
+function wakeArms(T){arms.visible=dataReady&&T<5.4;if(!arms.visible||!arms.children.length)return;const D=[0,-1,0],tw=T<1.95?Math.max(0,Math.sin((T-1.3)*7))*sst(1.3,1.5,T)*.35:0,q=cam.position,rx=a=>HV(a).applyQuaternion(cam.quaternion).add(q),dir=a=>HV(a).applyQuaternion(cam.quaternion),load=bell(T,2.95,.4),
+  L0=hp([-.86,.955,-2.43],[1,-.05,-.12],D,[0,.1+tw*.4,.12+tw,.18+tw,.22]),R0=hp([-.64,1.035,-2.42],[-1,-.12,.1],D,[0,.12+tw,.16+tw*1.2,.12+tw*.7,.22]),
+  L1=hp([-1.13,.985,-2.33],[.12,-.1,-1],D,[.05,.12+.12*load,.1+.12*load,.1+.12*load,.12]),R1=hp([-.52,.985,-2.3],[-.2,-.1,-1],D,[.05,.12+.12*load,.1+.12*load,.1+.12*load,.12]);
+ /* 옮길 때는 책상에서 손을 살짝 든다 */
+ const l=sst(2.0,2.5,T),r=sst(1.85,2.4,T);let L=mixP(L0,L1,l),R=mixP(R0,R1,r);L.w.y+=Math.sin(l*Math.PI)*.06;R.w.y+=Math.sin(r*Math.PI)*.09;
+ const lo=sst(3.3,3.95,T),drop=y=>({w:rx([y,-.85,-.2]),f:dir([0,-.5,-1]),n:dir([0,-1,.3]),c:[.3,.5,.55,.6,.65]});L=mixP(L,drop(-.32),lo);
+ const up=sst(3.25,3.85,T),dn=sst(4.65,5.25,T),rb=Math.sin((T-3.8)*13)*.016*up*(1-dn),eyeP={w:rx([.17+rb,-.2+rb*.6,-.25]),f:dir([-.62,.74,.12]),n:dir([-.25,-.1,1]),c:[.35,.75,.95,1.1,1.2]};R=mixP(R,eyeP,up);R=mixP(R,drop(.34),dn);
+ const sh=x=>rx([x,-.42,.12]),s0=[HV([-1.2,.9,-1.82]),HV([-.3,.92,-1.82])],k=sst(1.9,2.7,T);solveArm(arms.children[0],L,s0[0].lerp(sh(-.27),k),HV([-.8,-.5+.0*k,.2]));solveArm(arms.children[1],R,s0[1].lerp(sh(.27),k),HV([.8,-.7,.2]))}
 /* [시각, x, y, z, 좌우, 상하, 기울기] */
-const WAKE_PATH=[[0,-.75,1.3,-1.98,0,-.6,.6],[2.2,-.75,1.3,-1.98,0,-.6,.6],[3.8,-.9,1.45,-1.85,0,-.15,0],[5.2,0,1.65,-1.3,0,-.05,0],[6.8,0,1.65,-1.1,-Math.PI,-.05,0],[10.2,0,1.65,1.3,-Math.PI,-.05,0],[12.6,0,1.68,1.4,0,-.08,0]];
+const WAKE_PATH=[[0,-.75,1.3,-1.98,0,-.6,.6],[2.05,-.75,1.3,-1.98,0,-.6,.6],[3.1,-.83,1.44,-1.9,0,-.62,.12],[4.1,-.88,1.5,-1.82,0,-.12,0],[5.2,0,1.65,-1.3,0,-.05,0],[6.8,0,1.65,-1.1,-Math.PI,-.05,0],[10.2,0,1.65,1.3,-Math.PI,-.05,0],[12.6,0,1.68,1.4,0,-.08,0]];
 const GO_PATH=[[0,0,1.68,1.4,0,-.08,0],[2.2,.98,1.74,-1.22,-.14,-.4,0],[3.6,.98,1.74,-1.22,-.14,-.4,0],[4.6,0,1.72,-1.7,0,.04,0],[12,0,1.72,-1.7,0,.04,0]];
 /* 지점마다 멈추지 않고 이어서 움직인다. 방향이 바뀌거나 쉬는 곳에서만 속도가 0 */
 function follow(path,t){let i=0;while(i<path.length-2&&t>path[i+1][0])i++;const a=path[i],b=path[i+1],h=b[0]-a[0],u=Math.max(0,Math.min(1,(t-a[0])/h)),u2=u*u,u3=u2*u;
@@ -1572,9 +1615,7 @@ function cine(t,dt){const on=S.phase=='intro'&&home;shelter.visible=!!on;snow.vi
  for(const o of shelterL)o.l.intensity=2*flick(o,t);
  const pace=go?2.6:1.75;if(walking&&Math.floor(T*pace)>home.cue){home.cue=Math.floor(T*pace);step(.8)}
  /* 눈 뜨기: 1.25초 암전 뒤 한 번에 뜬다 */
- let dark=0;if(home.mode=='wake'){arms.visible=T<3.5;
-  /* 일어나기 전에 팔을 책상에서 거둔다: 살짝 들었다가 몸 쪽으로 끌어내린다 (왼팔 먼저) */
-  arms.children.forEach((g,i)=>{const k=Math.max(0,Math.min(1,(T-1.95-i*.2)/1.15)),e=k*k*(3-2*k);g.position.set((i?.12:-.05)*e,Math.sin(Math.PI*Math.min(1,e*1.6))*.09-.6*e*e,1.05*e)});dark=T<1.25?1:Math.max(0,1-(T-1.25)/.6)}
+ let dark=0;if(home.mode=='wake'){wakeArms(T);dark=T<1.25?1:Math.max(0,1-(T-1.25)/.6)}
  let dist=0,open=0;
  if(go){const pull=Math.max(0,Math.min(1,(T-2.6)/.7));if(lever)lever.rotation.x=.75-1.3*pull*pull*(3-2*pull);
   {const lean=ease((T-1.9)/.7)*(1-ease((T-3.5)/.6)),push=ease((T-2.6)/.7)*(1-ease((T-3.5)/.6));cam.position.z-=.18*lean+.16*push;cam.position.y-=.04*lean+.03*push;}
@@ -1703,7 +1744,7 @@ addEventListener('keyup',e=>{delete keys[e.code];if(e.code=='Space'){held=false;
 addEventListener('blur',()=>{for(const k in keys)delete keys[k];held=false});
 function keyAim(dt){if(S.phase!='fight'){if(document.pointerLockElement===cv)document.exitPointerLock();return}
  const d=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);const lim=S.up?1.9:1;aimX=Math.max(-lim,Math.min(lim,aimX+d*dt*1.6))}
-function start(d){if(d&&d.S){({S,Z,left}=d);S.smithFix??=1;if(S.phase=='motion')S.phase='rest';Z=(Z||[]).filter(z=>'car' in z);if(S.phase=='meet'&&!S.v){S.v=newVisitor();S.queue=1}}if(!S.folk){S.folk=[];for(let i=1;i<S.crew;i++)S.folk.push(newFolk(i%PEOPLE.length))}syncCrew();if(S.v&&(!S.v.patch||S.v.home==null))S.v=newVisitor();init3d();render();if(!R)$('panel').insertAdjacentHTML('afterbegin','<p>이 기기에서는 3D(WebGL)를 켤 수 없어요.</p>');requestAnimationFrame(loop)}
+function start(d){if(d&&d.S){({S,Z,left}=d);S.smithFix??=1;if(S.phase=='motion')S.phase='rest';Z=(Z||[]).filter(z=>'car' in z);if(S.phase=='meet'&&!S.v){S.v=newVisitor();S.queue=1}}if(!S.folk){S.folk=[];for(let i=1;i<S.crew;i++)S.folk.push(newFolk(i%PEOPLE.length))}syncCrew();if(S.v&&(S.v.patch||S.v.home==null))S.v=newVisitor();init3d();render();if(!R)$('panel').insertAdjacentHTML('afterbegin','<p>이 기기에서는 3D(WebGL)를 켤 수 없어요.</p>');requestAnimationFrame(loop)}
 window.claude?.hot?.snapshot(()=>({S,Z,left}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script></body></html>

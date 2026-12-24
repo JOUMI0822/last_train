@@ -540,7 +540,7 @@ let R,scene,cam,trainG,visG,gunG,muzzle,snow,veil,builtKey,visKey,lamps=[],flash
  C.bsdfs=C.bsdfs.replace('+ 1.0 ), decayExponent )','+ 1.0 ), decayExponent * 1.7 )')}
 const lamb=o=>new THREE.MeshStandardMaterial({roughness:.86,metalness:0,...o});
 /* 큰 자료(사람·좀비 모델, 재질 사진)는 data 폴더에서 따로 불러온다 */
-const DATA={tex:.6,arm:.2,p0:.6,p1:.6,p2:.5,p3:.5,p4:.6,p5:.7,z0:.9,z1:.9,z2:.7,boss:.8,wolf:.9,smith:.6,peddler:.5,seer:.6},TEXN={map:'m',normalMap:'n'},texWait=[];let dataReady=false;
+const DATA={tex2:.85,arm:.2,p0:.6,p1:.6,p2:.5,p3:.5,p4:.6,p5:.7,z0:.9,z1:.9,z2:.7,boss:.8,wolf:.9,smith:.6,peddler:.5,seer:.6},TEXN={map:'m',normalMap:'n'},texWait=[];let dataReady=false;
 function pic(b64){const i=new Image();i.src='data:image/webp;base64,'+b64;return i}
 /* 재질 사진: 자료가 도착하기 전에는 빈 그림을 두었다가 채운다 */
 function texSlot(kind,slot,rep){const t=new THREE.Texture();t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if(rep)t.repeat.set(...rep);window.TEX?fillTex(t,kind,slot):texWait.push([t,kind,slot]);return t}
@@ -552,7 +552,7 @@ function loadData(){const w=document.createElement('div');w.style.cssText='posit
  const one=(n,k=0)=>new Promise((ok,no)=>{const s=document.createElement('script');s.src='data/'+n+'.js'+(k?'?r='+k:'');s.onload=()=>{got+=DATA[n];tick();ok()};s.onerror=()=>{s.remove();k<2?setTimeout(()=>one(n,k+1).then(ok,no),900):no()};document.head.append(s)});
  const run=async()=>{const q=[...names];await Promise.all([0,1,2,3].map(async()=>{while(q.length)await one(q.shift())}));await Promise.all(Object.keys(window.TEX).flatMap(k=>Object.keys(TEXN).map(n=>fillTex(new THREE.Texture(),k,n))).concat(texWait.map(a=>fillTex(...a))));
   await Promise.all(Object.keys(window.PHOTO).filter(k=>k!='patch').map(k=>phPic(k).decode().catch(()=>{})));
-  const kits=names.filter(n=>n!='tex');for(let i=0;i<kits.length;i++){say(90+10*i/kits.length,`불러오는 중 ${Math.round(90+10*i/kits.length)}%`);const k=bodyKit(kits[i]);await k.ready;if(R)for(const t of k.tex)R.initTexture(t);await new Promise(r=>setTimeout(r))}
+  const kits=names.filter(n=>n!='tex2');for(let i=0;i<kits.length;i++){say(90+10*i/kits.length,`불러오는 중 ${Math.round(90+10*i/kits.length)}%`);const k=bodyKit(kits[i]);await k.ready;if(R)for(const t of k.tex)R.initTexture(t);await new Promise(r=>setTimeout(r))}
   if(R)buildArms();dataReady=true;w.remove()};
  const go=()=>run().catch(()=>{w.children[0].textContent='자료를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';const b=document.createElement('button');b.textContent='다시 시도';b.onclick=()=>location.reload();w.append(b)});go()}
 /* 압축해 둔 뼈대 있는 몸을 풀어 쓴다 */

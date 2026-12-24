@@ -1,0 +1,4 @@
+이 폴더의 사람, 좀비, 재질 자료는 CC0(저작권 없이 자유 사용) 자료를 바탕으로 만들었다.
+- 사람 몸, 옷, 머리카락, 피부: MakeHuman 커뮤니티 자료 (Data Collection AB, Joel Palmius, Jonas Hauquier 외), CC0
+- 나무, 벽돌, 콘크리트, 카펫 재질 사진: Poly Haven (polyhaven.com), CC0
+- 늑대, 상처, 고드름, 눈, 벽과 천장의 녹: 직접 만듦

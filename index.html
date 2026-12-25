@@ -1357,9 +1357,9 @@ function cockpit(g,wall){const M=0x6d727c,D=0x23272f,v=(r,h,m,x,y,z,n=20)=>{cons
  {const b=new THREE.Group();b.position.set(.0,.005,.17);b.rotation.x=-.246;top.add(b);const L=(q,m)=>{const o=lat(b,q,m);o.rotation.x=-Math.PI/2;return o};L([[-.05,.0001],[-.05,.062],[.012,.062],[.018,.056],[.03,.042],[.085,.04],[.095,.05],[.112,.05],[.118,.044],[.118,.0001]],GM.brass());L([[.116,.0001],[.116,.02],[.15,.02],[.156,.014],[.156,.0001]],GM.steel());for(let i=0;i<6;i++){const a=i*Math.PI/3;v2(b,.007,.012,GM.steel(),Math.cos(a)*.052,.02,Math.sin(a)*.052)}
   const h=new THREE.Group();h.position.y=.138;h.rotation.y=.62;b.add(h);ex(h,[[-.035,-.007],[.15,-.004],[.15,.006],[-.035,.009]],.022,GM.steel(),{b:.004});const k=lat(h,[[0,.0001],[.0,.011],[.014,.014],[.05,.018],[.078,.016],[.09,.008],[.09,.0001]],GM.wood(),0,.004,.14);k.rotation.x=-Math.PI/2;
   const pipe=new THREE.CatmullRomCurve3([[.1,-.02,.0],[.16,-.02,.04],[.2,-.1,.12],[.2,-.4,.13],[.2,-.8,.13]].map(a=>new THREE.Vector3(...a)));add(b,cached('pipe',()=>new THREE.TubeGeometry(pipe,24,.013,10)),0,0,0,0).material=GM.copper()}
- /* 출발 레버: 홈이 파인 받침 위의 T자 손잡이 */
- {const base=box(g,.2,.035,.62,0x101217,1.25,.935,-2.52);base.material=GM.park();base.rotation.x=.25;box(base,.035,.012,.54,0x000000,0,.022,0);for(const[z,c]of[[.27,0x8a2a20],[-.27,0x2f7a48]])box(base,.2,.014,.05,c,0,.022,z);for(let i=0;i<9;i++)slab(base,.05,.004,.004,GM.steel(),.065,.019,-.2+i*.05);
-  lever=new THREE.Group();lever.position.set(1.25,.9,-2.52);{const a=lat(lever,[[0,.0001],[0,.03],[.06,.024],[.1,.017],[.46,.0145],[.46,.0001]],GM.steel());a.rotation.x=-Math.PI/2;const h=lat(lever,[[-.156,.0001],[-.154,.021],[-.149,.026],[-.143,.026],[-.138,.02],[.138,.02],[.143,.026],[.149,.026],[.154,.021],[.156,.0001]],GM.red(),0,.48,0);h.rotation.y=Math.PI/2}lever.rotation.x=.75;g.add(lever)}
+ /* 출발 레버: 홈 두 줄이 파인 받침, 양쪽 기둥 둘을 가로 손잡이가 잇는다. 손은 한가운데를 잡는다 */
+ {const base=box(g,.37,.035,.62,0x101217,1.25,.935,-2.52);base.material=GM.park();base.rotation.x=.25;for(const x of[-.135,.135])box(base,.035,.012,.54,0x000000,x,.022,0);for(const[z,c]of[[.27,0x8a2a20],[-.27,0x2f7a48]])box(base,.37,.014,.05,c,0,.022,z);for(let i=0;i<9;i++)slab(base,.05,.004,.004,GM.steel(),0,.019,-.2+i*.05);
+  lever=new THREE.Group();lever.position.set(1.25,.9,-2.52);{for(const x of[-.135,.135]){const a=lat(lever,[[0,.0001],[0,.026],[.06,.021],[.1,.0155],[.45,.0135],[.452,.024],[.458,.0265],[.502,.0265],[.508,.024],[.508,.0001]],GM.steel(),x);a.rotation.x=-Math.PI/2}const h=lat(lever,[[-.176,.0001],[-.176,.019],[-.171,.024],[-.164,.024],[-.159,.02],[.159,.02],[.164,.024],[.171,.024],[.176,.019],[.176,.0001]],GM.red(),0,.48,0);h.rotation.y=Math.PI/2}lever.rotation.x=.75;g.add(lever)}
  {const s=v(.012,.24,GM.steel(),1.55,1.02,-2.5);s.rotation.x+=.35;ball(g,.036,0,1.55,1.15,-2.455).material=GM.poly()}
  /* 운전석: 가죽 방석과 등받이, 팔걸이, 바닥에 박힌 기둥 */
  const st=new THREE.Group();st.position.set(-.9,0,-1.72);g.add(st);const V=(q,m,y)=>{const o=lat(st,q,m,0,y,0);o.rotation.x=-Math.PI/2;return o};V([[0,.0001],[0,.19],[.02,.19],[.035,.15],[.05,.06],[.3,.055],[.3,.036],[.47,.036],[.47,.0001]],GM.park(),0);for(let i=0;i<6;i++){const a=i*Math.PI/3;v2(st,.012,.016,GM.steel(),Math.cos(a)*.155,.036,Math.sin(a)*.155)}
@@ -1743,10 +1743,10 @@ function buildArms(){markArt(2);markArt(3);
  longSleeve(realArm(hand))}
 /* 레버 밀기: 화면 아래에서 손이 올라와 잡고, 몸을 실어 민 뒤, 다시 아래로 거둔다. 어깨는 카메라를 따라간다 */
 const ease=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)};
-/* 레버를 쥔 오른손: 손잡이 오른쪽 절반을 잡아 가운데 쇠막대와 겹치지 않는다. e: 뻗은 정도, c: 쥔 정도.
+/* 레버를 쥔 오른손: 두 기둥 사이, 손잡이 한가운데를 잡는다. e: 뻗은 정도, c: 쥔 정도.
    GRAB 은 손잡이(반지름 .02) 겉면에 손가락이 닿기만 하고 파고들지 않게 재서 맞춘 값이다 */
 const GRAB=[.4,.6,.65,.5,.2,-.8],LF=HV([0,.74,-.67]).normalize(),LN=HV([0,-.67,-.74]).normalize();
-function leverHand(m,e,c,push=0){lever.updateWorldMatrix(true,false);const q=cam.position,k=1-e,on=sst(0,1,c),w=lever.localToWorld(HV([.066,.48,0])).addScaledVector(LF,-.102).addScaledVector(LN,-.048-.05*(1-on)),h=HV([q.x+.36,q.y-1.0,q.z-.12]).lerp(w,e);h.y+=Math.sin(Math.PI*e)*.1;h.x+=Math.sin(Math.PI*e)*.06;
+function leverHand(m,e,c,push=0){lever.updateWorldMatrix(true,false);const q=cam.position,k=1-e,on=sst(0,1,c),w=lever.localToWorld(HV([-.012,.48,0])).addScaledVector(LF,-.102).addScaledVector(LN,-.048-.05*(1-on)),h=HV([q.x+.36,q.y-1.0,q.z-.12]).lerp(w,e);h.y+=Math.sin(Math.PI*e)*.1;h.x+=Math.sin(Math.PI*e)*.06;
  solveArm(m,{w:h,f:LF.clone().lerp(HV([-.12,-.1,-.96]),k),n:LN.clone().lerp(HV([-.05,-.96,0]),k),c:GRAB.map((v,i)=>mixv([.1,-.1,-.08,-.06,-.05,.3][i],v,sst(i%5?i*.06:.4,i%5?.76+i*.06:1,c)))},HV([q.x+.36,q.y-.86,q.z-.2-.12*push]),HV([.42,-1,.35]))}
 function reachArm(T){hand.visible=dataReady&&!!lever&&T>1.6&&T<4.35;if(!hand.visible)return;const reach=ease((T-1.65)/.75),back=ease((T-3.6)/.7);leverHand(hand.children[0],reach*(1-back),ease((T-2.3)/.28)*(1-ease((T-3.42)/.25)),ease((T-2.6)/.7))}
 /* 자다가 일어나는 손: 손가락이 꿈틀 → 두 손을 풀어 책상을 짚고 밀며 일어남 → 손을 거둠 */

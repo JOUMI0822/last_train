@@ -36,7 +36,9 @@ const CARS={
 const PEOPLE=[
  ['은퇴한 정비사',{hp:25},'#8a8f99','#d8d8d8'],['지친 간호사',{hp:10,scrap:5},'#5d7f8c','#4a2f25'],['씨앗을 품은 농부',{food:10},'#6b7a45','#2b221c'],
  ['말 없는 군인',{ammo:30},'#4c5a3c','#1d1a18'],['떠돌이 학생',{scrap:10},'#46507a','#201a22'],['짐이 많은 상인',{scrap:15,fuel:12},'#8a5b3d','#5a3a20']];
-const fresh=()=>({smithFix:0,km:0,day:DAY,night:0,station:true,fuel:70,food:30,hp:100,ammo:60,scrap:30,crew:2,cars:['store'],phase:'intro',v:null,queue:0,msg:'',auto:true,automove:true});
+const fresh=()=>({km:0,day:DAY,night:0,station:true,fuel:70,food:30,hp:100,ammo:60,scrap:30,crew:2,cars:['store'],phase:'intro',v:null,queue:0,msg:'',auto:true,automove:true});
+/* 받침에 맞는 조사를 붙인다: jo('외투','을','를') → 외투를 */
+const jo=(w,a,b)=>w+((w.charCodeAt(w.length-1)-44032)%28?a:b);
 const rnd=n=>Math.floor(Math.random()*n),LEN=6,DAY=210;
 const isAnim=()=>S.phase=='arrive'||S.phase=='pullout';
 const nightLen=()=>70+Math.min(S.km*2,40),isDay=()=>['meet','station','depart','dawn','rest','wait','special','arrive','pullout'].includes(S.phase);
@@ -49,16 +51,16 @@ const GUNS={
 const glv=k=>(S.guns||(S.guns={pistol:0}))[k],gun=()=>S.gun||'pistol';
 const EVO={pistol:{n:'매그넘 리볼버',dmg:2.5,cd:1,d:'피해 2.5배'},shotgun:{n:'화염 산탄총',dmg:1.8,cd:.8,d:'피해 1.8배, 더 빠른 장전, 범위 1.6배'},smg:{n:'개틀링',dmg:1.5,cd:.55,d:'연사 대폭 증가, 누를수록 최대 2배까지 빨라짐'},sniper:{n:'레일건',dmg:2,cd:.5,d:'피해 2배, 일직선 관통, 연사 2배, 15% 확률로 탄약을 안 쓴다'}};
 const evo=k=>!!(S.evo||{})[k],gname=k=>(evo(k)?EVO[k].n:GUNS[k].n)+(plus(k)?' +'+plus(k):''),plus=k=>(S.plus||{})[k]||0;
-const BUFF={sharp:['🦅 명사수','총 피해 +25%'],heart:['❤️‍🔥 강철 심장','내가 받는 피해 -20%'],glass:['🧊 얼음 유리','창문 피해 -25%'],feast:['🍞 풍요','아침마다 식량 +4'],junk:['🔩 고철 감각','아침마다 고물 +8']};
+const BUFF={sharp:['🦅 명사수','총 피해 +25%'],heart:['❤️‍🔥 강철 심장','내가 받는 피해 -20%'],glass:['🧊 얼음 유리','창문 피해 -25%'],feast:['🍞 풍요','아침마다 식량 +4'],junk:['🔩 고철 감각','아침마다 고철 +8']};
 const CURSE={horde:['🌊 대규모 무리','오늘 밤 좀비가 8마리 더 온다'],giant:['👹 거인 좀비','체력이 높고 창문을 빨리 부수는 놈들이 온다'],runner:['🐺 늑대 좀비','아주 빠른 늑대들이 몰려온다'],frost:['🥶 혹한','탄약 15발이 얼어붙는다']};
 const cards=k=>(S.cards||(S.cards=[])).filter(c=>c==k).length;
-const gdmg=k=>Math.round(GUNS[k].dmg*(1+.35*(glv(k)||0))*(evo(k)?EVO[k].dmg:1)*(1+.25*cards('sharp'))*(1+.15*plus(k))*10)/10;
+const gdmg=(k,l=glv(k)||0)=>Math.round(GUNS[k].dmg*(1+.35*l)*(evo(k)?EVO[k].dmg:1)*(1+.25*cards('sharp'))*(1+.15*plus(k))*10)/10;
 const SP={smith:['🔨 미지의 대장장이',['',0,'#3a2f2a','#8a8a8a']],peddler:['🎒 보따리 상인',['',0,'#7a6a2f','#5a3a20']],gambler:['🔮 후드를 쓴 예언자',['',0,'#232a44','#d8d8e0']]};
 const spare=()=>S.spare||(S.spare={});
 function rollSpecial(){S.smithUsed=0;S.stock=Math.random()<.4?Object.keys(GUNS).slice(1)[rnd(3)]:null;S.sp={};if(Math.random()<.35)S.sp.smith=1;if(Math.random()<.5)S.sp.peddler=1;if(Math.random()<.35)S.sp.gambler=1}
 const meetSp=k=>{S.back=S.phase;S.who=k;S.spmsg='';go('special')};
-const spBtns=()=>[...Object.keys(S.sp||{}).filter(k=>SP[k]).map(k=>[SP[k][0]+' 가 찾아왔다!',()=>meetSp(k)]),...((S.cards||[]).length?[['🃏 내 카드 '+S.cards.length+'장',()=>{S.back=S.phase;S.who='deck';S.spmsg='';go('special')}]]:[])];
-function specialUI(){const k=S.who,leave=['↩️ 돌아가기',()=>go(S.back)],head=t=>`<p><b>${t}</b> · 고물 🔩${S.scrap}</p><p>${S.spmsg}</p>`;
+const spBtns=()=>[...Object.keys(S.sp||{}).filter(k=>SP[k]).map(k=>[jo(SP[k][0],'이','가')+' 찾아왔다!',()=>meetSp(k)]),...((S.cards||[]).length?[['🃏 내 카드 '+S.cards.length+'장',()=>{S.back=S.phase;S.who='deck';S.spmsg='';go('special')}]]:[])];
+function specialUI(){const k=S.who,leave=['↩️ 돌아가기',()=>go(S.back)],head=t=>`<p><b>${t}</b> · 고철 🔩${S.scrap}</p><p>${S.spmsg}</p>`;
  if(k=='deck')return show(head('내 버프 카드')+'<p>팔면 효과가 사라진다.</p>',[...S.cards.map((c,i)=>[`${BUFF[c][0]} (${BUFF[c][1]}) 팔기 → 🔩20 🥫5`,()=>{S.cards.splice(i,1);S.scrap+=20;S.food+=5;S.spmsg=BUFF[c][0]+' 카드를 팔았다.';render()}]),leave]);
  if(k=='smith'){const n=S.smithFail||0,rate=Math.min(1,(6+n)/10),cost=40+15*n,used=S.smithUsed||0,pf=S.plusFail||0,own=Object.keys(GUNS).filter(g=>glv(g)!=null);
   const done=()=>{S.smithUsed=used+1;render()},fail=()=>{S.spmsg='💨 실패. 총은 멀쩡해. 다음엔 확률이 오른다.';sfx(200,.5,.7)},win=m=>{S.spmsg=m;sfx(2000,.6,.7)};
@@ -66,10 +68,10 @@ function specialUI(){const k=S.who,leave=['↩️ 돌아가기',()=>go(S.back)],
   ...own.filter(evo).map(g=>{const l=plus(g),r=Math.min(100,Math.max(30,80-10*l)+pf)/100,c=40+10*l+15*pf;return[`⚒️ ${EVO[g].n} +${l} → +${l+1} (피해↑${l<8?' 연사↑':''}) · ${Math.round(r*100)}% 🔩${c}`,()=>{S.scrap-=c;if(Math.random()<r){(S.plus||(S.plus={}))[g]=l+1;S.plusFail=0;win(`✨ 강화 성공! ${gname(g)}`)}else{S.plusFail=pf+1;fail()}done()},S.scrap<c||used>=3]}),leave])}
  if(k=='peddler'){const v=vest(),c=30+v*15,g=S.stock,own=g&&glv(g)!=null,gc=g?Math.round(GUNS[g].c*.9):0;
   const food=(n,cost)=>[`🥫 식량 ${n} 🔩${cost}`,()=>{S.scrap-=cost;S.food+=n;S.spmsg=`식량 ${n}을 샀다.`;render()},S.scrap<cost||S.food>=foodMax()];
-  return show(head(SP[k][0])+`<p>🥫 ${S.food} · 🦺 승객용 여분 ${spare().vest||0}벌</p>`,[food(5,6),food(12,12),food(30,27),
-  ...(g?[[`✨ 오늘의 총: ${GUNS[g].i} ${GUNS[g].n}${own?' (승객용 여분)':''} 🔩${gc}`,()=>{S.scrap-=gc;if(own)spare()[g]=(spare()[g]||0)+1;else{S.guns[g]=0;S.gun=g}S.stock=null;S.spmsg=GUNS[g].n+'을 샀다.';render()},S.scrap<gc]]:[]),
-  v>=3?['🦺 전투 장갑복 착용 중',()=>{},true]:[`🦺 내 방어구: ${VEST[v+1]} 🔩${c}`,()=>{S.scrap-=c;S.vest=v+1;S.spmsg=VEST[v+1]+'을 입었다.';render()},S.scrap<c],
-  ['🦺 승객용 방어구 1벌 🔩20',()=>{S.scrap-=20;spare().vest=(spare().vest||0)+1;S.spmsg='승객에게 말을 걸어 입혀주자.';render()},S.scrap<20],
+  return show(head(SP[k][0])+`<p>🥫 ${S.food} · 🦺 동료용 여분 ${spare().vest||0}벌</p>`,[food(5,6),food(12,12),food(30,27),
+  ...(g?[[`✨ 오늘의 총: ${GUNS[g].i} ${GUNS[g].n}${own?' (동료용 여분)':''} 🔩${gc}`,()=>{S.scrap-=gc;if(own)spare()[g]=(spare()[g]||0)+1;else{S.guns[g]=0;S.gun=g}S.stock=null;S.spmsg=GUNS[g].n+'을 샀다.';render()},S.scrap<gc]]:[]),
+  v>=3?['🦺 전투 장갑복 착용 중',()=>{},true]:[`🦺 내 방어구: ${VEST[v+1]} 🔩${c}`,()=>{S.scrap-=c;S.vest=v+1;S.spmsg=jo(VEST[v+1],'을','를')+' 입었다.';render()},S.scrap<c],
+  ['🦺 동료용 방어구 1벌 🔩20',()=>{S.scrap-=20;spare().vest=(spare().vest||0)+1;S.spmsg='동료에게 말을 걸어 입혀주자.';render()},S.scrap<20],
   ['📦 탄약 40발 🔩12',()=>{S.scrap-=12;S.ammo+=40;render()},S.scrap<12||S.ammo>=ammoMax()],leave])}
  const done=S.sp.gambler==2;show(head(SP[k][0])+'<p>"운명을 한 장 뽑아라."</p>',[...[1,2,3].map(i=>[`🂠 ${i}번 카드`,()=>draw1(),done]),leave])}
 function draw1(){S.sp.gambler=2;const good=Math.random()<.6,keys=Object.keys(good?BUFF:CURSE),c=keys[rnd(keys.length)];
@@ -82,12 +84,12 @@ const wkey=(c,side,off)=>c+','+side+','+off,whp=k=>(S.win||(S.win={}))[k]??100;
 const damaged=()=>Object.keys(S.win||{}).filter(k=>k!='0,1,0'&&S.win[k]<100||(S.board||{})[k]);
 function aimKey(){const off=[-2,0,2].reduce((a,o)=>Math.abs(o-(side<0?1:-1)*2*Math.tan(aimX))<Math.abs(a-(side<0?1:-1)*2*Math.tan(aimX))?o:a,0);return wkey(room,side,off)}
 function repairWin(){const k=aimKey(),h=whp(k);if(S.phase!='fight'||S.up||fix>0||h>=100||S.scrap<3)return;S.scrap-=3;fix=1.5;if(h<=0)(S.board||(S.board={}))[k]=1;S.win[k]=Math.min(100,Math.max(0,h)+50);sfx(1200,.12,.7);stat()}
-/* 내가 있는 칸의 창문은 알아서 고친다: 가장 많이 깨진 것부터, 1.5초에 한 장씩 (고물 3) */
+/* 내가 있는 칸의 창문은 알아서 고친다: 가장 많이 깨진 것부터, 1.5초에 한 장씩 (고철 3) */
 function autoRepair(){if(S.phase!='fight'||S.up||fix>0||S.scrap<3)return;let k=null,h=76;
  for(const sd of[-1,1])for(const off of[-2,0,2]){if(room==0&&sd==1&&off==0)continue;const q=wkey(room,sd,off),v=whp(q);if(v<h){h=v;k=q}}
  if(!k)return;S.scrap-=3;fix=1.5;if(h<=0)(S.board||(S.board={}))[k]=1;S.win[k]=Math.min(100,Math.max(0,h)+50);sfx(1200,.12,.7);stat()}
 function fixAll(){const n=damaged().length;if(!n||S.scrap<n*2)return;S.scrap-=n*2;S.win={};S.board={};S.msg='창문 '+n+'장을 새로 끼웠다.';render()}
-const fixBtn=()=>{const n=damaged().length;return[n?`🪟 창문 전부 수리 (${n}장 · 🔩${n*2})`:'🪟 창문 모두 멀쩡함',fixAll,!n||S.scrap<n*2]};
+const fixBtn=()=>{const n=damaged().length;return[`🪟 창문 전부 수리 (${n}장 · 🔩${n*2})`,fixAll,S.scrap<n*2]};
 const cap=()=>4+4*lvs('bed');
 /* ---------- 귀찮은 일 줄이기 ---------- */
 /* 낮 길이(초): 첫날 DAY, 하루에 DAY_CUT씩 짧아지고 DAY_MIN 밑으로는 안 내려간다 */
@@ -194,13 +196,13 @@ addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.r
 function unlockAudio(){try{if(navigator.audioSession)navigator.audioSession.type='playback';ac||(ac=new (window.AudioContext||window.webkitAudioContext)());
  if(ac.state!='running'){ac.resume();const n=ac.createBufferSource();n.buffer=ac.createBuffer(1,1,22050);n.connect(ac.destination);n.start(0)}}catch(e){}}
 for(const ev of['touchend','pointerup','click','keydown'])addEventListener(ev,unlockAudio,true);
-/* 탄약·식량은 담을 수 있는 양이 정해져 있다. 창고칸을 달고 고물로 강화하면 늘어난다. 이미 넘치게 가진 건 빼앗지 않는다 */
+/* 탄약·식량은 담을 수 있는 양이 정해져 있다. 창고칸을 달고 고철로 강화하면 늘어난다. 이미 넘치게 가진 건 빼앗지 않는다 */
 const ammoMax=()=>200+150*lvs('store'),foodMax=()=>50+30*lvs('store');
 function capStock(){for(const[k,m]of[['ammo',ammoMax()],['food',foodMax()]])S[k]=Math.min(S[k],Math.max(m,pStat[k]??S[k]))}
 function stat(){capStock();for(const[k,i,c]of[['scrap','🔩','#ffd36b'],['food','🥫','#9be37a'],['fuel','⛽','#7ab8ff'],['ammo','🔫','#ddd']]){const d=S[k]-(pStat[k]??S[k]);if(d&&Math.abs(d)<200)pop((d>0?'+':'')+d+' '+i,d>0?c:'#ff7a7a');pStat[k]=S[k]}
  const need=8+S.cars.length*2,bar=(icon,name,val,max,col,low,text)=>`<div${low?' class="low"':''}><span>${icon} ${name}</span><b>${text??val}</b>${max?`<i><s style="width:${Math.max(0,Math.min(100,val/max*100))}%;background:${low?'#ff4d4d':col}"></s></i>`:''}</div>`,hpv=Math.max(0,Math.ceil(me())),tr=Math.max(0,Math.ceil(S.hp));
  $('stat').style.display=S.phase=='intro'?'none':'';
- $('stat').innerHTML=bar('❤️','체력',hpv,100,'#ff8fa3',hpv<35,hpv+(vest()?' 🦺'+vest():''))+bar('🚃','내구도',tr,100,'#c9a2ff',tr<35)+bar('⛽','연료',S.fuel,100,'#7ab8ff',S.fuel<need)+bar('🥫','식량',S.food,foodMax(),'#9be37a',S.food<S.crew,S.food+'/'+foodMax())+bar('🔫','탄약',S.ammo,ammoMax(),'#e6e6e6',S.ammo<15,S.ammo+'/'+ammoMax())+bar('👥','생존자',S.crew,cap(),'#ffb86b',false,S.crew+'/'+cap())+bar('📅','',S.km,0,'#6fe0d0',false,S.km+'일')+`<div><span>🔩 고물</span><b>${S.scrap}</b></div>`}
+ $('stat').innerHTML=bar('❤️','체력',hpv,100,'#ff8fa3',hpv<35,hpv+(vest()?' 🦺'+vest():''))+bar('🚃','내구도',tr,100,'#c9a2ff',tr<35)+bar('⛽','연료',S.fuel,100,'#7ab8ff',S.fuel<need)+bar('🥫','식량',S.food,foodMax(),'#9be37a',S.food<S.crew,S.food+'/'+foodMax())+bar('🔫','탄약',S.ammo,ammoMax(),'#e6e6e6',S.ammo<15,S.ammo+'/'+ammoMax())+bar('👥','생존자',S.crew,cap(),'#ffb86b',false,S.crew+'/'+cap())+bar('📅','',S.km,0,'#6fe0d0',false,S.km+'일')+`<div><span>🔩 고철</span><b>${S.scrap}</b></div>`}
 function climb(self){if(S.phase!='fight')return;if(self!==true)floorLock=performance.now()+6000;S.up=!S.up;aimX=0;pitch=S.up?-1.38:0;sfx(600,.15,.5);nav()}
 function turn(){aimLock=performance.now()+2000;side=-side;aimX=0;pitch=S.up&&S.phase=='fight'?-1.38:0;nav()}
 function nav(){gunbar();const n=$('nav');n.innerHTML='';n.style.display=S.phase=='intro'?'none':'flex';const btn=(t,d)=>{const b=document.createElement('button');b.textContent=t;b.disabled=isAnim()||S.phase=='motion'||S.phase=='crash'||S.phase=='end'||S.phase=='meet'||S.phase=='special'||room+d<0||room+d>=rooms();b.onclick=()=>{moveLock=performance.now()+900;room+=d;if(focus>=0){focus=-1;render()}else nav()};n.append(b)};
@@ -211,7 +213,7 @@ function nav(){gunbar();const n=$('nav');n.innerHTML='';n.style.display=S.phase=
  if(S.phase=='fight'){const t=document.createElement('button');t.id='turn';t.textContent='🔄 뒤';t.style.whiteSpace='nowrap';t.onclick=turn;n.append(t);const u=document.createElement('button');u.id='climb';u.textContent=S.up?'🪜 아래':'🪜 위';u.style.whiteSpace='nowrap';u.onclick=climb;n.append(u)}
  const sp=document.createElement('span');sp.id='where';sp.style.textAlign='center';n.append(sp);btn(sideways?name(-first)+' ➡️':'⬇️ '+name(-first),-first);where()}
 function gunbar(){let g=$('guns');if(!g){g=document.createElement('div');g.id='guns';g.style.textAlign='center';$('nav').after(g)}g.innerHTML='';if(S.phase!='fight')return;const rb=document.createElement('button');rb.id='repair';rb.onclick=repairWin;g.append(rb);winLabel();const au=document.createElement('button');au.id='autofire';au.onclick=toggleAuto;g.append(au);autoLabel();const mv=document.createElement('button');mv.id='automove';mv.onclick=toggleMove;g.append(mv);moveLabel();
- for(const k in GUNS){if(glv(k)==null)continue;const b=document.createElement('button');b.textContent=GUNS[k].i+' '+gname(k)+(glv(k)?' +'+glv(k):'');if(k==gun()){b.style.background='#8a5a1d';b.style.borderColor='#ffd36b'}b.onclick=()=>setGun(k);g.append(b)}}
+ for(const k in GUNS){if(glv(k)==null)continue;const b=document.createElement('button');b.textContent=GUNS[k].i+' '+gname(k)+(glv(k)?' '+'★'.repeat(glv(k)):'');if(k==gun()){b.style.background='#8a5a1d';b.style.borderColor='#ffd36b'}b.onclick=()=>setGun(k);g.append(b)}}
 function winLabel(){const b=$('repair');if(!b)return;const h=Math.max(0,Math.round(whp(aimKey())));const wk=h+'|'+S.up+'|'+(fix>0)+'|'+(S.scrap<3);if(b.dataset.k===wk)return;b.dataset.k=wk;b.textContent=S.up?'🔨 수리는 아래층에서':`🔨 앞의 창문 ${h}% · 수리 🔩3`;b.disabled=S.up||fix>0||h>=100||S.scrap<3;b.style.background=S.up?'':`linear-gradient(90deg,${h<45?'#8a2a2a':'#2f6b45'} ${h}%,#1d3150 ${h}%)`}
 function where(){const w=$('where');if(!w)return;const bad=[...new Set(Z.map(z=>z.car+(z.side<0?' 왼쪽':' 오른쪽')))].sort().map(t=>rname(parseInt(t))+t.slice(t.indexOf(' ')));const inside=[...new Set(Z.filter(z=>z.in).map(z=>rname(z.car)))];w.innerHTML=`📍 <b>${rname(room)}${S.up&&S.phase=='fight'?' 위층':''}</b>`+(inside.length?`<br><b style="color:#ff5252">🚨 침입: ${inside.join(', ')}</b>`:'')}
 /* 재확인 문구로 바꿔도 버튼 크기는 그대로: 글자를 바꾸기 전에 크기를 고정해 아래 버튼이 밀리지 않게 한다 */
@@ -335,9 +337,9 @@ const TALK=[
 const JOBS={guard:['🔫 경비 (싸움·수리)',50],fix:['🛠️ 수리',25],ammo:['📦 탄약 만들기',25],rest:['😴 쉬기',0],heal:['💉 치료',25],farm:['🌱 먹거리 가꾸기',25],trade:['💰 장사',25]};
 /* PEOPLE 순서: 정비사, 간호사, 농부, 군인, 학생, 상인. 숫자는 일의 효율 */
 const SKILL=[{fix:2,ammo:1,guard:.8},{fix:.8,ammo:.8,guard:.7,heal:1},{fix:1,ammo:.7,guard:.7,farm:1},{fix:.7,ammo:1.3,guard:1.7},{fix:1,ammo:1.5,guard:1},{fix:.8,ammo:1,guard:.8,trade:1}];
-const TRAIT=['수리가 특기. 총은 서툴다','치료를 할 수 있다. 싸움은 약하다','먹거리를 가꿀 수 있다','사격이 특기. 손재주는 없다','탄약을 빨리 만든다','장사로 고물을 벌어온다'];
+const TRAIT=['수리가 특기. 총은 서툴다','치료를 할 수 있다. 싸움은 약하다','먹거리를 가꿀 수 있다','사격이 특기. 손재주는 없다','탄약을 빨리 만든다','장사로 고철을 벌어온다'];
 const power=(f,k)=>SKILL[f.p][k]*ability(f)*(f.mood>=50?1.5:1);
-const jobText=(f,k)=>k=='fix'?`도착 시 내구도 +${Math.round(8*power(f,k))}`:k=='ammo'?`도착 시 탄약 +${Math.round(8*power(f,k))}`:k=='heal'?`도착 시 내 체력 +${Math.round(20*power(f,k))}`:k=='farm'?`도착 시 식량 +${Math.round(3*power(f,k))}`:k=='trade'?`도착 시 고물 +${Math.round(8*power(f,k))}`:k=='guard'?`밤에 자동 사격 (실력 ${'★'.repeat(SKILL[f.p].guard>1.5?3:SKILL[f.p].guard>=1?2:1)})`:'신뢰 +10 (하루 한 번)';
+const jobText=(f,k)=>k=='fix'?`도착 시 내구도 +${Math.round(8*power(f,k))}`:k=='ammo'?`도착 시 탄약 +${Math.round(8*power(f,k))}`:k=='heal'?`도착 시 내 체력 +${Math.round(20*power(f,k))}`:k=='farm'?`도착 시 식량 +${Math.round(3*power(f,k))}`:k=='trade'?`도착 시 고철 +${Math.round(8*power(f,k))}`:k=='guard'?`밤에 자동 사격 (실력 ${'★'.repeat(SKILL[f.p].guard>1.5?3:SKILL[f.p].guard>=1?2:1)})`:'신뢰 +10 (하루 한 번)';
 /* 신뢰가 떨어지면 맡긴 일과 총을 거두고, 다시 오르면 돌려준다 */
 const checkTrust=()=>{for(const f of S.folk){
  if(JOBS[f.job][1]>f.mood){f.want=f.job;f.job='rest'}else if(f.want&&f.mood>=JOBS[f.want][1]){f.job=f.want;delete f.want}
@@ -351,14 +353,17 @@ const trust=(f,d)=>{f.mood=Math.max(0,Math.min(100,(f.mood||0)+d));if(d>0)checkT
 /* 동료 버튼에 신뢰 게이지를 칠한다 */
 function trustPaint(){for(const b of $('panel').querySelectorAll('button')){const m=b.textContent.match(/· 신뢰 (\d+)(?: 🤕|$)/);if(!m)continue;const v=+m[1],c=v>=50?'#ff7a9c':v>=25?'#ffb86b':'#8a8f99';b.style.background=`linear-gradient(90deg,${c} ${v}%,#0006 ${v}%) left bottom/100% 6px no-repeat,#1d3150`}}
 /* 신뢰 0인 채로 날이 바뀌면 열차를 떠난다. 빌려준 총과 방어구는 남는다 */
-function desert(){const gone=S.folk.filter(f=>f.mood<=0);if(!gone.length)return;for(const f of gone){if(f.gun){spare()[f.gun]=(spare()[f.gun]||0)+1}if(f.armor)spare().vest=(spare().vest||0)+1}
- S.folk=S.folk.filter(f=>f.mood>0);syncCrew();S.msg=(S.msg?S.msg+'<br>':'')+gone.map(f=>`${PEOPLE[f.p][0]}${(PEOPLE[f.p][0].slice(-1).charCodeAt(0)-44032)%28?'이':'가'} 신뢰를 잃고 열차를 떠났다.`).join('<br>')}
-/* 팀원은 문이 있는 기관실(조종실)에는 두지 않는다 */
+const keepGear=f=>{if(f.gun)spare()[f.gun]=(spare()[f.gun]||0)+1;if(f.armor)spare().vest=(spare().vest||0)+1};
+function desert(){const gone=S.folk.filter(f=>f.mood<=0);if(!gone.length)return;gone.forEach(keepGear)
+ S.folk=S.folk.filter(f=>f.mood>0);syncCrew();S.msg=(S.msg?S.msg+'<br>':'')+gone.map(f=>`${jo(PEOPLE[f.p][0],'이','가')} 신뢰를 잃고 열차를 떠났다.`).join('<br>')}
+/* 동료은 문이 있는 기관실(조종실)에는 두지 않는다 */
 const spot=i=>{const n=rooms(),m=Math.max(1,n-1),r=n>1?1+i%m:0,k=Math.floor(i/m);return{r,x:k%2?.85:-.85,z:r*LEN+1.4-k*.8}};
+/* 이대로 출발하면 생길 일을 미리 알린다 */
+const fuelNeed=()=>8+S.cars.length*2,goWarn=()=>[S.fuel<fuelNeed()?`⛽ 연료가 ${fuelNeed()-S.fuel} 모자라다. 이대로 출발하면 열차가 멈춰 <b>게임이 끝난다.</b>`+(S.phase=='station'?' 폐허 탐색으로 연료를 구하자.':S.phase=='depart'&&!S.scav?' 역으로 돌아가 폐허 탐색으로 연료를 구하자.':S.phase=='rest'&&S.sub!='result'?' 탐사를 보내 연료를 구하자.':''):'',S.food<S.crew?`🥫 식량이 ${S.crew-S.food} 모자라다. 이대로 출발하면 동료 신뢰가 0이 되어 아침에 떠나고, 내구도도 15 깎인다.`:''].filter(Boolean).map(t=>`<p style="color:#ff8a80">⚠️ ${t}</p>`).join('');
 function meetFolk(i){focus=i;room=spot(i).r;render()}
 function dusk(){const f=S.folk[focus],am=S.phase=='dawn',head=`<p>${S.msg}</p><p><b>${am?'☀️ 아침 휴식':'🕯️ 해질녘'}</b></p>`;
- if(!f){const need=8+S.cars.length*2;return show(head+(am?'':`<p>출발: ⛽${need} 🥫${S.crew}</p>`),[
-  ...careBtn(),...spBtns(),...(damaged().length?[fixBtn()]:[]),...(am?[autoBtn()]:[]),...S.folk.map((q,i)=>[`${PEOPLE[q.p][0]} · ${JOBS[q.job][0]} · 신뢰 ${q.mood}`,()=>meetFolk(i)]),am?full()?['🚉 역을 둘러본다',noVisitor]:['🔦 문밖을 살핀다',()=>{waitT=4;go('wait')}]:['🚂 출발 (밤이 온다)',depart]])}
+ if(!f){const need=8+S.cars.length*2;return show(head+(am?'':`<p>출발: ⛽${need} 🥫${S.crew}</p>`+goWarn()),[
+  ...careBtn(),...spBtns(),...(damaged().length?[fixBtn()]:[]),...(am?[autoBtn()]:[]),...S.folk.map((q,i)=>[`${PEOPLE[q.p][0]} · ${JOBS[q.job][0]} · 신뢰 ${q.mood}`,()=>meetFolk(i)]),am?full()?['🚉 역을 둘러본다',noVisitor]:['🔦 문밖을 살핀다',()=>{waitT=4;go('wait')}]:['🚂 출발 (밤이 온다)',depart],...(!am&&!S.scav?[['↩️ 역으로 돌아가기',()=>go('station')]]:[])])}
  const name=PEOPLE[f.p][0];const gear=`<p>🧰 ${TRAIT[f.p]} <br>실력 ${stars(f.g||3)}</p><p>장비: ${f.gun?GUNS[f.gun].i+' '+GUNS[f.gun].n:'맨손'} · ${f.armor?'🦺 방어구':'방어구 없음'}</p>`;show(`<p style="font-size:18px"><b>${name}</b><br>${tbar(f)}${f.mood<=0?'<br><small style="color:#ff8a80">⚠️ 이대로 날이 바뀌면 떠난다</small>':''}</p>${f.line?`<p>${f.line}</p>`:''}${gear}<p>지금: <b>${JOBS[f.job][0]}</b></p>`,[
   ['💬 이야기하기 (신뢰 +5~15)',()=>{f.talked=true;const up=5+rnd(11);trust(f,up);pop('신뢰 +'+up,'#ff9ab3');f.line=TALK[f.p][rnd(3)];if(Math.random()<.2){S.scrap+=5;f.line+=' (고철 5개를 건넨다)'}render()},f.talked],
   ['🥫 식량 나누기 (-2) · 신뢰 +15',()=>{f.fed=true;trust(f,15);S.food-=2;f.line='"...고마워요. 이 은혜는 잊지 않을게요."';render()},f.fed||S.food<2],
@@ -399,8 +404,8 @@ function carUI(back,toMove){show(`<p><b>🚃 객차 설정</b> · 보유 고철 
   [armor()>=3?'🛡️ 장갑판 ★★★ 최대':`🛡️ 장갑판 ${armor()}단계 → ${armor()+1}단계 🔩${25+armor()*15} · 창문 피해 -20%`,()=>{S.scrap-=25+armor()*15;S.armor=armor()+1;S.msg='창문에 철판을 덧댔다.';render()},armor()>=3||S.scrap<25+armor()*15],
   ...S.cars.map((k,i)=>{const l=clv(i),c=20+l*10,n=CARS[k].n,full=l>=3&&k!='store'; /* 창고칸은 레벨 제한 없음 */return[full?`${CARS[k].i} ${n}(${i+1}번) Lv3 최대`:`${CARS[k].i} ${n}(${i+1}번) Lv${l}→${l+1} 🔩${c} · ${k=='store'?`탄약 ${ammoMax()+150} · 식량 ${foodMax()+30}까지`:k=='forge'?`아침마다 탄약 +${40*(l+1)}`:`효과 ${l+1}배`}`,()=>{S.scrap-=c;S.lv[i]=l+1;room=i+1;S.msg=`${n}을 Lv${l+1}로 강화했다.`;render()},full||S.scrap<c]}),
   ['↩️ 돌아가기',()=>{back();render()}]]);column(2,S.cars.length)}
-function campUI(){if(focus>=0)return dusk();const head=`<p>${S.msg}</p><p><b>🏕️ 재정비의 날</b> · 고물 🔩${S.scrap}</p>`;
- if(S.sub=='result')return show(`<p><b>🔦 탐사대가 돌아왔다</b></p><p>${S.msg}</p>`,[['🚂 출발 (밤이 온다)',()=>{S.sub='';depart()},false,null,true]]);
+function campUI(){if(focus>=0)return dusk();const head=`<p>${S.msg}</p><p><b>🏕️ 재정비의 날</b> · 고철 🔩${S.scrap}</p>${goWarn()}`;
+ if(S.sub=='result')return show(`<p><b>🔦 탐사대가 돌아왔다</b></p><p>${S.msg}</p>${goWarn()}`,[['🚂 출발 (밤이 온다)',()=>{S.sub='';depart()},false,null,true]]);
  if(S.sub=='car')return carUI(()=>{S.sub='';S.msg=''},()=>{S.sub='move'});
  if(S.sub=='move')return moveUI(head,()=>{S.sub='car';S.msg=''});
  if(S.sub=='explore'){const pick=S.pick||(S.pick=[]);return show(head+'<p>탐사 보낼 동료</p>',[
@@ -419,32 +424,26 @@ function endMotion(){const m=motion;motion=null;let msg='';
  if(m.type=='rest'){S.me=Math.min(100,me()+40);S.folk.forEach(f=>{f.wound=0;trust(f,10);if(f.sick)f.sick--});msg='푹 쉬었다. 체력 +40, 동료 신뢰 +10'}
  else{let a=0,f=0,fu=0,am=0;const hurtN=[];for(const i of m.who){const q=S.folk[i];trust(q,-(3-(q.gun?1:0)-(q.armor?1:0)));a+=6+rnd(8)+(q.p==0?4:0);f+=2+rnd(4)+(q.p==2?3:0);fu+=5+rnd(6);am+=q.p==3?10:0;
     if(Math.random()<(q.gun?.06:.18)){q.wound=(q.wound||0)+2;q.sick=has('med')?2:3;hurtN.push(q)}}
-  S.scrap+=a;S.food+=f;S.fuel+=fu;S.ammo+=am;checkTrust();msg=`탐사대가 돌아왔다. 고물 +${a}, 식량 +${f}, 연료 +${fu}${am?', 탄약 +'+am:''}`;
-  for(const q of hurtN)msg+=`<br>${PEOPLE[q.p][0]}이(가) 다쳐서 돌아왔다. (${q.sick-1}일 탐사 불가)`}
+  S.scrap+=a;S.food+=f;S.fuel+=fu;S.ammo+=am;checkTrust();msg=`탐사대가 돌아왔다. 고철 +${a}, 식량 +${f}, 연료 +${fu}${am?', 탄약 +'+am:''}`;
+  for(const q of hurtN)msg+=`<br>${jo(PEOPLE[q.p][0],'이','가')} 다쳐서 돌아왔다. (${q.sick-1}일 탐사 불가)`}
  eyeA=1;const note=msg;
  if(m.type=='explore'){S.msg=note.replace('탐사대가 돌아왔다. ','');S.sub='result';return go('rest')} /* 탐사 결과는 전투 전에 먼저 보여 준다 */
  depart();if(S.phase=='fight'){S.msg=note;pop(note.split('<br>')[0],'#ffd36b')}}
 function depart(){const need=8+S.cars.length*2;if(S.phase=='pullout'&&arrT<OUT)return;
  if(S.phase!='pullout'&&S.station&&S.fuel>=need&&R&&!still()){focus=-1;S.tab='';arrT=0;sfx(700,1.1,.5);return go('pullout')}
- if(S.fuel<need)return end('연료가 바닥났다. 열차는 눈 속에 멈췄다.');S.fuel-=need;S.food-=S.crew;S.msg='';focus=-1;if(S.food<0){S.hp-=15;S.food=0;S.folk.forEach(f=>f.mood=0);checkTrust();if(S.hp<=0)return end('굶주린 열차는 버티지 못했다.')}Z=[];left=999;S.night=nightLen();S.sdone=0;S.lull=0;S.brk=S.km+1>=13&&Math.random()<.35?{wait:12,p:0,on:false}:null;spawnT=1.5;gunT=2;side=-1;aimX=0;pitch=-1.38;S.up=true;S.folk.forEach(f=>f.cd=3);S.boss=(S.km+1)%20==0?1:0;S.bossMax=300*Math.ceil((S.km+1)/20);if(S.boss){S.ammo+=100;setTimeout(()=>{pop('👹 보스의 밤! 탄약 보급 +100','#ff8a80');stat()},50)}const sq=[];for(const c of S.curses||[]){if(c=='horde')sq.push(...Array(8).fill('normal'));if(c=='frost')S.ammo=Math.max(0,S.ammo-15);if(c=='giant')sq.push(...Array(1+Math.floor(S.km/25)).fill('giant'));if(c=='runner')sq.push(...Array(3+Math.floor(S.km/10)).fill('runner'))}S.curses=[];S.squad=sq;go('fight')}
+ if(S.fuel<need)return end('연료가 바닥났다. 열차는 눈 속에 멈췄다.');S.fuel-=need;S.food-=S.crew;S.msg='';S.scav=false;S.starve=S.food<0;focus=-1;if(S.food<0){S.hp-=15;S.food=0;S.folk.forEach(f=>f.mood=0);checkTrust();if(S.hp<=0)return end('굶주린 열차는 버티지 못했다.')}Z=[];left=999;S.night=nightLen();S.sdone=0;S.lull=0;S.brk=S.km+1>=13&&Math.random()<.35?{wait:12,p:0,on:false}:null;spawnT=1.5;gunT=2;side=-1;aimX=0;pitch=-1.38;S.up=true;S.folk.forEach(f=>f.cd=3);S.boss=(S.km+1)%20==0?1:0;S.bossMax=300*Math.ceil((S.km+1)/20);if(S.boss){S.ammo+=100;setTimeout(()=>{pop('👹 보스의 밤! 탄약 보급 +100','#ff8a80');stat()},50)}const sq=[];for(const c of S.curses||[]){if(c=='horde')sq.push(...Array(8).fill('normal'));if(c=='frost')S.ammo=Math.max(0,S.ammo-15);if(c=='giant')sq.push(...Array(1+Math.floor(S.km/25)).fill('giant'));if(c=='runner')sq.push(...Array(3+Math.floor(S.km/10)).fill('runner'))}S.curses=[];S.squad=sq;go('fight')}
 const SAVE='lasttrain-save';
 const loadSave=()=>{try{const d=JSON.parse(localStorage.getItem(SAVE));return d&&d.folk?d:null}catch(e){return null}};
 const writeSave=()=>{try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}};
 const dropSave=()=>{try{localStorage.removeItem(SAVE)}catch(e){}};
-function resume(){const d=loadSave();if(!d)return;S=d;S.smithFix??=1;S.day??=DAY;S.auto??=true;S.automove??=true;S.station??=true;if(!S.cars.includes('store'))S.cars.push('store'); /* 창고칸은 기본 칸 */Z=[];room=0;focus=-1;yaw=0;pitch=0;syncCrew();render()}
-/* 대장장이 실패 복구권(1회): 업데이트 전에 하던 판에서 고른 총 하나를 바로 진화 */
-function fixUI(){if(!S.smithFix||focus>=0||!['station','depart','dawn','rest'].includes(S.phase))return;
- const d=document.createElement('div');d.innerHTML='<p>🎁 <b>대장장이 실패 복구 (1회)</b> · 실패했던 총을 골라라.</p>';
- for(const g in GUNS){if(glv(g)==null||evo(g))continue;const b=document.createElement('button'),t=`${GUNS[g].i} ${GUNS[g].n} → ${EVO[g].n}`;b.textContent=t;
-  b.onclick=()=>{if(!b.dataset.ok){b.dataset.ok=1;askAgain(b);return}(S.evo||(S.evo={}))[g]=1;S.smithFix=0;S.smithFail=0;sfx(2000,.6,.7);pop('✨ '+EVO[g].n+' 복구!','#ffd36b');render()};d.append(b)}
- $('panel').append(d)}
+function resume(){const d=loadSave();if(!d)return;S=d;S.day??=DAY;S.auto??=true;S.automove??=true;S.station??=true;if(!S.cars.includes('store'))S.cars.push('store'); /* 창고칸은 기본 칸 */Z=[];room=0;focus=-1;yaw=0;pitch=0;syncCrew();render()}
 function healUI(){if(focus>=0||S.sub||S.healed||!['station','depart','dawn','rest'].includes(S.phase))return;
  const hurtF=S.folk.filter(f=>f.sick||f.wound),nurses=S.folk.filter(f=>f.p==1);if(!hurtF.length||!nurses.length||$('heal'))return;
  const d=document.createElement('div'),ready=nurses.find(n=>n.mood>=25&&!n.sick);d.id='heal';d.innerHTML='<p>💉 <b>간호사의 치료</b> · 하루 한 명</p>';
  for(const f of hurtF){const b=document.createElement('button'),name=PEOPLE[f.p][0];b.textContent=ready?`🤕 ${name} 치료하기`:`🔒 ${name} · 간호사 필요 (신뢰 25)`;b.disabled=!ready;
   b.onclick=()=>{if(tooSoon())return;pressT=performance.now();f.sick=0;f.wound=0;S.healed=true;pop(`💉 ${name} 회복!`,'#9be37a');sfx(900,.3,.4);render()};d.append(b)}
  $('panel').append(d)}
-function render(){queueMicrotask(healUI);queueMicrotask(fixUI);const P=S.phase;
+function render(){queueMicrotask(healUI);const P=S.phase;
  if(['station','depart','dawn','rest'].includes(P))writeSave();
  const sv=P=='intro'&&loadSave();
  if(P=='intro')homeUI(sv);
@@ -458,16 +457,16 @@ function render(){queueMicrotask(healUI);queueMicrotask(fixUI);const P=S.phase;
   ['🔫 쏜다',()=>startAct('shoot'),false,()=>{aim=true;sfx(900,.12,.6)}]])}
  if(P=='station'&&S.tab=='gun')show(`<p><b>🔫 무기고</b> · 보유 고철 🔩${S.scrap}<br>${S.msg}</p>`,[
   ...Object.entries(GUNS).map(([k,w])=>{const l=glv(k);if(l==null)return[`${w.i} ${w.n} 구입 🔩${w.c}`,()=>{S.scrap-=w.c;S.guns[k]=0;S.gun=k;S.msg=w.n+'을 손에 넣었다.';render()},S.scrap<w.c];
-   const c=20+l*15;return[l>=3?`${w.i} ${w.n} ★★★ 최대 강화`:`${w.i} ${w.n} ${'★'.repeat(l)}☆ 강화 🔩${c} (피해 ${gdmg(k)}→${Math.round(w.dmg*(1+.35*(l+1))*10)/10}, 연사↑)`,()=>{S.scrap-=c;S.guns[k]=l+1;S.msg=`${w.n} 강화 +${l+1}`;render()},l>=3||S.scrap<c]}),
-  ...Object.entries(GUNS).filter(([k])=>glv(k)!=null).map(([k,w])=>{const c=k=='pistol'?15:Math.round(w.c*.7);return[`🧍 승객용 ${w.n} 1정 🔩${c} (보유 ${spare()[k]||0})`,()=>{S.scrap-=c;spare()[k]=(spare()[k]||0)+1;S.msg='승객에게 말을 걸어 쥐어주자.';render()},S.scrap<c]}),
+   const c=20+l*15;return[l>=3?`${w.i} ${gname(k)} ★★★ 최대 강화`:`${w.i} ${gname(k)} ${'★'.repeat(l)}☆ 강화 🔩${c} (피해 ${gdmg(k)}→${gdmg(k,l+1)}, 연사↑)`,()=>{S.scrap-=c;S.guns[k]=l+1;S.msg=`${gname(k)} 강화 ${'★'.repeat(l+1)}`;render()},l>=3||S.scrap<c]}),
+  ...Object.entries(GUNS).filter(([k])=>glv(k)!=null).map(([k,w])=>{const c=k=='pistol'?15:Math.round(w.c*.7);return[`🧍 동료용 ${w.n} 1정 🔩${c} (보유 ${spare()[k]||0})`,()=>{S.scrap-=c;spare()[k]=(spare()[k]||0)+1;S.msg='동료에게 말을 걸어 쥐어주자.';render()},S.scrap<c]}),
   ['↩️ 돌아가기',()=>{S.tab='';S.msg='';render()}]]);
  else if(P=='station'&&S.tab=='move')moveUI(`<p>${S.msg}</p>`,()=>{S.tab='car';S.msg=''});
  else if(P=='station'&&S.tab=='car')carUI(()=>{S.tab='';S.msg=''},()=>{S.tab='move'});
- else if(P=='station')show(`<p>${S.msg}</p><p><b>객차 증설</b></p>`,[
-  ...spBtns(),fixBtn(),
+ else if(P=='station')show(`<p>${S.msg}</p>${goWarn()}<p><b>객차 증설</b></p>`,[
+  ...spBtns(),...(damaged().length?[fixBtn()]:[]),
   ['🔫 무기고',()=>{S.tab='gun';S.msg='';render()}],['🚃 객차 설정',()=>{S.tab='car';S.msg='';render()}],
   ...Object.entries(CARS).filter(([k])=>k!='store').map(([k,c])=>[`${c.i} ${c.n} 🔩${c.c} · ${c.d}`,()=>{S.scrap-=c.c;S.cars.push(k);room=S.cars.length;S.msg=c.n+'을 연결했다.';render()},S.scrap<c.c||S.cars.length>=12]),
-  ['🔦 폐허 탐색 (고철·연료 얻고 내구도 위험)',()=>{const a=8+rnd(15),f=5+rnd(12),d=rnd(15);S.scrap+=a;S.fuel+=f;S.hp-=d;S.msg=`고철 +${a}, 연료 +${f}, 내구도 -${d}`;if(S.hp<=0)return end('폐허에서 열차가 부서졌다.');go('depart')}],
+  ['🔦 폐허 탐색 (고철·연료 얻고 내구도 위험)',()=>{const a=8+rnd(15),f=5+rnd(12),d=rnd(15);S.scrap+=a;S.fuel+=f;S.hp-=d;S.scav=true;S.msg=`고철 +${a}, 연료 +${f}, 내구도 -${d}`;if(S.hp<=0)return end('폐허에서 열차가 부서졌다.');go('depart')}],
   ['🛠️ 수리 (🔩10 → 🛡️+20)',()=>{S.scrap-=10;S.hp=Math.min(100,S.hp+20);render()},S.scrap<10||S.hp>=100],
   ['📦 탄약 제작 (🔩10 → 🔫+25)',()=>{S.scrap-=10;S.ammo+=25;render()},S.scrap<10||S.ammo>=ammoMax()],
   ['➡️ 출발 준비',()=>go('depart')]]);
@@ -477,16 +476,16 @@ function render(){queueMicrotask(healUI);queueMicrotask(fixUI);const P=S.phase;
  if(P=='pullout')show('<p>🚂 <b>열차가 역을 떠난다…</b></p>',[['⏭️ 건너뛰기',skipAnim]]);
  if(P=='motion')show(`<p><b>${motion.type=='rest'?'😴 눈을 붙인다…':'🔦 탐사대가 눈밭으로 나간다…'}</b></p>`,[]);
  if(P=='wait'){if(!(waitT>0))waitT=4;show('<p>❄️ 누군가 다가온다…</p>',[])}
- if(P=='fight'){const pcHelp='<p style="font-size:13px;opacity:.85">🖱️ 클릭: 시점 고정·발사 (Esc 해제) · 우클릭/S: 뒤 보기<br>⌨️ A·D: 조준 · Space: 발사 · Q·E: 왼쪽/오른쪽 칸 · F: 위·아래층 · R: 창문 수리 · 1~4: 총 변경</p>';const k=S.brk,how='조준, 사격, 이동은 <b>자동</b>이다. 사격과 이동은 아래 버튼으로 끄고 켠다.<br>직접 하려면 <b>터치</b>로 쏘고, 끌어서 조준. 🔄 반대편 · 🪜 위층과 아래층';
-  if(k&&k.on)show(`${PC?pcHelp:''}<p style="color:#ff8a80"><b>🔧 엔진 고장! 열차가 멈췄다.</b></p><p>수리 <progress id="gauge" max="100" value="${k.p}"></progress> <span id="gp">${Math.floor(k.p)}%</span></p><p><b>기관실</b>에 있으면 수리가 빨라져!</p>`,[]);
-  else show(k&&k.done?`<p>🚂 <b>엔진이 다시 돈다!</b></p>${PC?pcHelp:''}`:`<p>❄️ 선로가 얼었다. 좀비가 깨어난다!</p>${S.km?'':`<p>${how}</p>`}${PC?pcHelp:''}`,[])}
+ if(P=='fight'){const pcHelp='<p style="font-size:13px;opacity:.85">🖱️ 클릭: 시점 고정·발사 (Esc 해제) · 우클릭/S: 뒤 보기<br>⌨️ A·D: 조준 · Space: 발사 · Q·E: 왼쪽/오른쪽 칸 · F: 위·아래층 · R: 창문 수리 · 1~4: 총 변경</p>';const night=(S.starve?'<p style="color:#ff8a80">🥫 식량이 떨어져 모두 굶었다. 동료 신뢰가 0이 됐고 내구도가 15 깎였다.</p>':'')+(S.boss==1||S.boss==2?'<p style="color:#ffb86b">👹 <b>보스의 밤.</b> 자동 사격은 보스를 쏘지 않는다. <b>보스는 화면을 직접 눌러 쏴야 하고,</b> 잡아야 날이 밝는다.</p>':'');const k=S.brk,how='조준, 사격, 이동은 <b>자동</b>이다. 사격과 이동은 아래 버튼으로 끄고 켠다.<br>직접 하려면 <b>터치</b>로 쏘고, 끌어서 조준. 🔄 반대편 · 🪜 위층과 아래층';
+  if(k&&k.on)show(`${night}${PC?pcHelp:''}<p style="color:#ff8a80"><b>🔧 엔진 고장! 열차가 멈췄다.</b></p><p>수리 <progress id="gauge" max="100" value="${k.p}"></progress> <span id="gp">${Math.floor(k.p)}%</span></p><p><b>기관실</b>에 있으면 수리가 빨라져!</p>`,[]);
+  else show(night+(k&&k.done?`<p>🚂 <b>엔진이 다시 돈다!</b></p>${PC?pcHelp:''}`:`<p>❄️ 선로가 얼었다. 좀비가 깨어난다!</p>${S.km?'':`<p>${how}</p>`}${PC?pcHelp:''}`),[])}
  if(P=='end')show(`<p style="font-size:18px">${S.msg}</p><p>${S.endless?'♾️ 끝없는 선로 · 최고 '+best()+'일<br>':''}생존: ${S.km}일 · 생존자 ${S.crew}명 · 객차 ${S.cars.length}칸</p>`,[['🏠 홈으로',restart]])}
 function decide(open){const v=S.v,w=PEOPLE[v.p];let m;
  if(!open){m=v.timeout?'기다리던 사람이 지쳐 눈보라 속으로 돌아갔다.':v.thief?'문을 잠갔다. 그 사람은 욕을 뱉고 돌아섰다. 품에서 칼자루가 보였다.':v.inf?'문을 잠갔다. 유리를 긁는 소리… 감염자였다.':'문을 잠갔다. 그 사람은 말없이 눈보라 속으로 사라졌다.'}
- else if(v.thief){const a=Math.ceil(S.scrap*.4),f=Math.min(S.food,6);S.scrap-=a;S.food-=f;m=`위조 증명서였다! 그 사람은 밤사이 고물 ${a}개와 식량 ${f}을 챙겨 달아났다.`;hurt=.6;sfx(250,.5,.6)}
+ else if(v.thief){const a=Math.ceil(S.scrap*.4),f=Math.min(S.food,6);S.scrap-=a;S.food-=f;m=`위조 증명서였다! 그 사람은 밤사이 고철 ${a}개와 식량 ${f}을 챙겨 달아났다.`;hurt=.6;sfx(250,.5,.6)}
  else if(!v.inf){S.folk.push(newFolk(v.p,v.g));syncCrew();for(const k in w[1])S[k]+=w[1][k];S.hp=Math.min(100,S.hp);m=w[0]+' 탑승. 고맙다며 가진 것을 내놓는다.'}
  else if(has('med')){S.folk.push(newFolk(v.p,v.g));syncCrew();m='감염 초기였다! 의무칸에서 치료해 살렸다.'}
- else{S.folk.pop();syncCrew();S.hp-=25;m='문을 열자 얼굴이 뒤틀린다. 감염자였다! 동료를 잃고 내구도 -25';hurt=1;sfx(250,.6,.7)}
+ else{const q=S.folk.pop();if(q)keepGear(q);syncCrew();S.hp-=25;m='문을 열자 얼굴이 뒤틀린다. 감염자였다! '+(q?`${jo(PEOPLE[q.p][0],'을','를')} 잃고 내구도 -25`:'내구도 -25');hurt=1;sfx(250,.6,.7)}
  S.msg=m;if(S.hp<=0)return end('열차 안에서 감염이 퍼졌다.');
  nextVisitor()}
 function nextVisitor(){if(--S.queue>0&&full()){S.queue=0;S.msg+='<br>🛏️ 침대가 다 차서 남은 사람들은 발길을 돌렸다.'}if(S.queue>0){S.v=newVisitor();knockSnd();go('meet')}else go('station')}
@@ -495,8 +494,8 @@ function startAct(type){act={type,t:0,done:false};if(!R)return endAct();
  if(type=='shoot')aim=true;render()}
 function endAct(){const type=act.type;act=null;aim=false;if(type!='shoot')return decide(type=='open');
  const v=S.v;if(v.inf){S.scrap+=5;S.msg='감염자였다. 문틈으로 먼저 쏘았다. 떨어진 짐에서 고철 5개를 챙겼다.'}
- else if(v.thief){S.scrap+=10;S.msg='위조 증명서를 든 약탈자였다. 떨어진 짐에서 칼과 고물 10개가 나왔다.'}
- else{S.folk.forEach(f=>trust(f,-25));checkTrust();S.msg=`${PEOPLE[v.p][0]}은(는) 감염자가 아니었다… 열차 안이 얼어붙었다. (동료 신뢰 -25)`}nextVisitor()}
+ else if(v.thief){S.scrap+=10;S.msg='위조 증명서를 든 약탈자였다. 떨어진 짐에서 칼과 고철 10개가 나왔다.'}
+ else{S.folk.forEach(f=>trust(f,-25));checkTrust();S.msg=`${jo(PEOPLE[v.p][0],'은','는')} 감염자가 아니었다… 열차 안이 얼어붙었다. (동료 신뢰 -25)`}nextVisitor()}
 /* 좀비 위치: 방향 화살표 + 열차 지도 */
 let rad;
 let radOn=true;
@@ -593,7 +592,7 @@ function arrive(){S.km++;if(S.endless&&S.km>best()){S.newBest=true;try{localStor
  const last=!S.endless&&S.km>=GOAL;
  desert();
  for(const f of S.folk){const k=f.job;if(k=='fix')S.hp=Math.min(100,S.hp+Math.round(8*power(f,k)));if(k=='ammo')S.ammo+=Math.round(8*power(f,k));if(k=='heal')S.me=Math.min(100,me()+Math.round(20*power(f,k)));if(k=='farm')S.food+=Math.round(3*power(f,k));if(k=='trade')S.scrap+=Math.round(8*power(f,k));f.talked=f.fed=f.rested=false;f.line='';trust(f,-1)}checkTrust();S.food+=lvs('green')*4;S.ammo+=lvs('forge')*40;S.hp=Math.min(100,S.hp+lvs('shop')*10+lvs('med')*5);S.scrap+=18;S.fuel+=10;S.brk=null;S.tab='';S.healed=false;S.folk.forEach(f=>{f.wound=0;if(f.sick)f.sick--});S.me=Math.min(100,me()+30+lvs('med')*15);S.food+=cards('feast')*4;S.scrap+=cards('junk')*8;rollSpecial();room=0;S.day=dayLen();S.station=last||Math.random()<.6;S.shared=false;S.sub='';
- yaw=0;pitch=0;focus=-1;S.msg=(S.msg?'💔 '+S.msg+'<br>':'')+`🌅 날이 밝았다. 고철 +18, 연료 +10<br>`+(S.station?`${S.km}일째 아침, <b>역</b>이 보인다.`:'역은 보이지 않는다. 눈밭에 열차를 세웠다.')+` 오늘 낮은 ${dayLen()}초다.`;if(!last)autoFix();
+ yaw=0;pitch=0;focus=-1;S.msg=(S.starve?'🥫 식량이 떨어져 모두 굶었다.<br>':'')+(S.msg?'💔 '+S.msg+'<br>':'')+`🌅 날이 밝았다. 고철 +18, 연료 +10<br>`+(S.station?`${S.km}일째 아침, <b>역</b>이 보인다.`:'역은 보이지 않는다. 눈밭에 열차를 세웠다.')+` 오늘 낮은 ${dayLen()}초다.`;if(!last)autoFix();
  if(last){if(!R||still())return end(WIN);arrT=0;sfx(1700,.6,.25);return go('arrive')}
  if(S.station&&R&&!still()){S.phase='dawn';writeSave();arrT=0;sfx(1700,.6,.25);return go('arrive')}
  go(S.station?'dawn':'rest')}
@@ -1742,25 +1741,25 @@ function portShot(z){const zz=z.car*LEN+z.off,a=new THREE.Vector3(z.side*2.08,.9
 function crewShot(i,z){const q=spot(i),m=zm.get(z);if(!m)return;const a=new THREE.Vector3(q.x,1.15,q.z),b=m.position.clone();b.y+=(m.userData.wa?.[0]??1.3)*m.scale.y;
  const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:0xffe6a0}));scene.add(l);fx.push({m:l,t:.12,own:1});
  flashAt(a.clone().lerp(b,.12),.4,.08);sfx(1500,.1,.2)}
-/* 가장 많이 깨진 창문 한 장을 고친다 (+50, 고물 안 듦) */
+/* 가장 많이 깨진 창문 한 장을 고친다 (+50, 고철 안 듦) */
 function crewRepair(near){let k=null,h=76;for(let c=0;c<rooms();c++)if(near(c))for(const sd of[-1,1])for(const off of[-2,0,2]){if(c==0&&sd==1&&off==0)continue;const q=wkey(c,sd,off),v=whp(q);if(v<h){h=v;k=q}}
  if(!k)return false;if(h<=0)(S.board||(S.board={}))[k]=1;S.win[k]=Math.min(100,Math.max(0,h)+50);sfx(1200,.12,.35);return true}
 function tracer(end){const g=new THREE.BufferGeometry().setFromPoints([muzzle.getWorldPosition(new THREE.Vector3()),end]),l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xffe6a0}));scene.add(l);fx.push({m:l,t:.07,own:1})}
 function hit(z,d,auto){z.hp-=auto&&z.kind=='boss'?d*.25:d;const m=zm.get(z);if(m){const dx=m.position.x-cam.position.x,dz=m.position.z-cam.position.z,l=Math.hypot(dx,dz)||1;bleed(m.position.x-dx/l*.15,m.position.y+(m.userData.wa?.[0]??1.45)*m.scale.y,m.position.z-dz/l*.15,10,1.7,[dx/l*.5,dz/l*.5]);m.userData.hit=1;m.userData.hs=Math.random()<.5?-1:1}
- if(z.hp<=0){Z.splice(Z.indexOf(z),1);if(z.kind=='boss'){S.boss=3;S.scrap+=60;pop('👹 보스 처치! 🔩+60','#ffd36b');sfx(80,2,1);stat()}where()}}
+ if(z.hp<=0){Z.splice(Z.indexOf(z),1);if(z.kind=='boss'){S.boss=3;S.scrap+=60;pop('👹 보스 처치! 🔩+60','#ffd36b');sfx(80,2,1);render()}where()}}
 function breakdown(dt){const b=S.brk;if(!b||b.done)return;
  if(!b.on){b.wait-=dt;if(b.wait<=0){b.on=true;spawnT=.5;hurt=.6;sfx(120,1.2,.9);render()}return}
  const fixers=S.folk.filter(f=>f.job=='fix').reduce((a,f)=>a+SKILL[f.p].fix,0);b.p=Math.min(100,b.p+dt*(100/45)*(1+.35*fixers+(room==0?.5:0)));
  if(b.p>=100){b.done=true;b.on=false;Z=Z.filter(z=>z.in||z.kind=='boss');sfx(900,1,.7);render();return}
  left=Math.max(left,1);spawnT=Math.min(spawnT,1.4);
  const g=$('gauge');if(g){g.value=b.p;$('gp').textContent=Math.floor(b.p)+'%'}}
-function sim(dt){breakdown(dt);if(!Number.isFinite(S.night))S.night=nightLen();if(!(left>0))left=999;if(!Number.isFinite(spawnT))spawnT=1.5;if(!Z.length&&spawnT>1.5)spawnT=1.5;spawnT-=dt;if(S.boss==1&&S.night<nightLen()-4){S.boss=2;Z.push({kind:'boss',car:rnd(rooms()),side:rnd(2)?1:-1,off:(rnd(3)-1)*2,t:0,hp:S.bossMax,a:0});const b=Z[Z.length-1];if(b.car==0&&b.side==1&&b.off==0)b.off=2;bossEnter();bossRoar();where()}
+function sim(dt){breakdown(dt);if(!Number.isFinite(S.night))S.night=nightLen();if(!(left>0))left=999;if(!Number.isFinite(spawnT))spawnT=1.5;if(!Z.length&&spawnT>1.5)spawnT=1.5;spawnT-=dt;if(S.boss==1&&S.night<nightLen()-4){S.boss=2;Z.push({kind:'boss',car:rnd(rooms()),side:rnd(2)?1:-1,off:(rnd(3)-1)*2,t:0,hp:S.bossMax,a:0});const b=Z[Z.length-1];if(b.car==0&&b.side==1&&b.off==0)b.off=2;bossEnter();bossRoar();setTimeout(()=>{if(S.boss==2)pop('👹 보스는 직접 눌러 쏴야 한다!','#ffb86b')},3400);where()}
  if(S.night>0&&left>0&&spawnT<=0){left--;spawnT=(S.squad||[]).length>1?1.3:Math.max(1.8,3.8-S.km*.1)*(S.boss==2?2:1);for(let n=1+(Math.random()<Math.min(.8,S.km*.04)?1:0)+(S.km>=30?1:0);n>0;n--){Z.push({car:rnd(rooms()),side:rnd(2)?1:-1,off:(rnd(3)-1)*2,t:0,hp:3+Math.floor(S.km/5),a:0});{const n=Z[Z.length-1];if(n.car==0&&n.side==1&&n.off==0)n.off=rnd(2)?2:-2}let kind=(S.squad||[]).pop();const sn=S.km>=30?Math.floor((S.km-20)/5):0,sd=S.sdone||0;if(!kind&&sd<sn&&nightLen()-S.night>=nightLen()*.85*(sd+1)/(sn+1)){kind=sd%4==3?'giant':'runner';S.sdone=sd+1}if(kind){const z=Z[Z.length-1];z.kind=kind;z.hp=kind=='giant'?30:kind=='runner'?3:z.hp;sfx(100,.8,.8)}sfx(180,.4,.5);where()}}
  for(const z of Z){if(z.t<1)z.t=Math.min(1,z.t+dt*(.28+Math.min(S.km,30)*.015)*(z.kind=='runner'?3:1));else if(!z.in){const k=wkey(z.car,z.side,z.off);if(z.kind=='boss'&&whp(k)<=0){z.a+=dt;if(z.a>2){z.a=0;S.hp-=2;sfx(120,.5,.8);stat()}}else if(whp(k)<=0){z.in=true;z.p=0;z.a=0;sfx(900,.25,.45);groan(.5,100,.8);where()}else{z.a+=dt;if(z.a>1.3){z.a=0;if(z.kind=='boss'){quake=Math.max(quake,.8);sfx(70,.4,.9)}S.win[k]=Math.max(0,whp(k)-25*(1-.2*armor())*Math.pow(.75,cards('glass'))*(z.kind=='boss'?1.5:z.kind=='giant'?2:1));if(S.win[k]>0)glassHit();else glassBreak();if(S.win[k]<=0&&S.board)delete S.board[k];where()}}}
-  else{z.p=Math.min(1,z.p+dt*.6);if(z.p>=1){z.a+=dt;if(z.a>1.3){z.a=0;if(z.car==room&&!S.up){S.me=me()-12*(1-.2*vest())*Math.pow(.8,cards('heart'))*(z.kind=='giant'?2:1);hurt=1}else{const here=S.folk.map((f,i)=>i).filter(i=>spot(i).r==z.car);if(here.length){const i=here[rnd(here.length)],f=S.folk[i];f.wound=(f.wound||0)+1;if(f.wound>=(f.armor?6:3)){S.msg=`${PEOPLE[f.p][0]}이(가) 쓰러졌다.`;S.folk.splice(i,1);syncCrew();where()}}else S.hp-=Math.max(2,6-S.crew*.4)}sfx(500,.2,.6);biteCry();stat()}}}}
+  else{z.p=Math.min(1,z.p+dt*.6);if(z.p>=1){z.a+=dt;if(z.a>1.3){z.a=0;if(z.car==room&&!S.up){S.me=me()-12*(1-.2*vest())*Math.pow(.8,cards('heart'))*(z.kind=='giant'?2:1);hurt=1}else{const here=S.folk.map((f,i)=>i).filter(i=>spot(i).r==z.car);if(here.length){const i=here[rnd(here.length)],f=S.folk[i];f.wound=(f.wound||0)+1;if(f.wound>=(f.armor?6:3)){S.msg=`${jo(PEOPLE[f.p][0],'이','가')} 쓰러졌다.`;keepGear(f);S.folk.splice(i,1);syncCrew();where()}}else S.hp-=Math.max(2,6-S.crew*.4)}sfx(500,.2,.6);biteCry();stat()}}}}
  fix-=dt;autoRepair();cool-=dt;spin=held&&!overheated&&gun()=='smg'&&evo('smg')?Math.min(1,spin+dt/3):Math.max(0,spin-dt*2);if(held&&gun()=='smg')shoot();autoFire(dt);autoMove(dt);gunT-=dt;if(gunT<=0&&has('gun')&&Z.length){gunT=3/lvs('gun');hit(Z[rnd(Z.length)],2,true)}
- S.folk.forEach((f,i)=>{const w=f.gun&&{pistol:[2,4],shotgun:[3,4.5],smg:[1,1.3],sniper:[9,7]}[f.gun],guard=f.job=='guard';if(!guard)return; /* '경비'를 맡긴 팀원만 싸운다. 담당은 모든 칸 */f.cd=(f.cd??3)-dt;if(f.cd>0)return;
-  /* 팀원은 안에 들어온 좀비만 상대하고, 없으면 깨진 창문을 고친다 */
+ S.folk.forEach((f,i)=>{const w=f.gun&&{pistol:[2,4],shotgun:[3,4.5],smg:[1,1.3],sniper:[9,7]}[f.gun],guard=f.job=='guard';if(!guard)return; /* '경비'를 맡긴 동료만 싸운다. 담당은 모든 칸 */f.cd=(f.cd??3)-dt;if(f.cd>0)return;
+  /* 동료은 안에 들어온 좀비만 상대하고, 없으면 깨진 창문을 고친다 */
   const near=()=>true,t=Z.filter(z=>z.in),rest=f.mood>=50?.75:1;
   if(t.length){const[d,c]=w||[2,6];f.cd=c*(guard&&w?.7:1)*rest/(guard?SKILL[f.p].guard*ability(f):1);const z=t[rnd(t.length)];if(R)crewShot(i,z);hit(z,d,true)}
   else if(crewRepair(near))f.cd=5*rest/ability(f)});
@@ -2051,7 +2050,7 @@ addEventListener('keyup',e=>{delete keys[e.code];if(e.code=='Space'){held=false;
 addEventListener('blur',()=>{for(const k in keys)delete keys[k];held=false});
 function keyAim(dt){if(S.phase!='fight'){if(document.pointerLockElement===cv)document.exitPointerLock();return}
  const d=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);const lim=S.up?1.9:1;aimX=Math.max(-lim,Math.min(lim,aimX+d*dt*1.6))}
-function start(d){if(d&&d.S){({S,Z,left}=d);S.smithFix??=1;if(S.phase=='motion')S.phase='rest';Z=(Z||[]).filter(z=>'car' in z);if(S.phase=='meet'&&!S.v){S.v=newVisitor();S.queue=1}}if(!S.folk){S.folk=[];for(let i=1;i<S.crew;i++)S.folk.push(newFolk(i%PEOPLE.length))}syncCrew();if(S.v&&(S.v.patch||S.v.home==null))S.v=newVisitor();init3d();render();if(!R)$('panel').insertAdjacentHTML('afterbegin','<p>이 기기에서는 3D(WebGL)를 켤 수 없어요.</p>');requestAnimationFrame(loop)}
+function start(d){if(d&&d.S){({S,Z,left}=d);if(S.phase=='motion')S.phase='rest';Z=(Z||[]).filter(z=>'car' in z);if(S.phase=='meet'&&!S.v){S.v=newVisitor();S.queue=1}}if(!S.folk){S.folk=[];for(let i=1;i<S.crew;i++)S.folk.push(newFolk(i%PEOPLE.length))}syncCrew();if(S.v&&(S.v.patch||S.v.home==null))S.v=newVisitor();init3d();render();if(!R)$('panel').insertAdjacentHTML('afterbegin','<p>이 기기에서는 3D(WebGL)를 켤 수 없어요.</p>');requestAnimationFrame(loop)}
 window.claude?.hot?.snapshot(()=>({S,Z,left}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script></body></html>

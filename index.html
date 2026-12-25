@@ -1063,7 +1063,8 @@ function addHands(k){if(!dataReady||noHands)return;const mk=left=>{const g=new T
 /* 눈 기준 자세를 총 기준으로 바꾼다 */
 const gInv=new THREE.Matrix4();function fromCam(P){return{w:P.w.clone().applyMatrix4(gInv),f:P.f.clone().transformDirection(gInv),n:P.n.clone().transformDirection(gInv),c:P.c}}
 const POUCH=()=>fromCam(hp([-.2,-.6,-.28],[.35,.1,-.9],[.3,.9,.1],PINCH));
-function solveArm(m,P,sh,out){const D=m.userData,at=n=>HV(D.bone[n].userData.at),l1=D.l1||(D.l1=at('ha').distanceTo(at('fa'))*D.size),l2=D.l2||(D.l2=at('fa').distanceTo(at('ua'))*D.size),d=P.w.clone().sub(sh),L=d.length();d.normalize();const a=Math.min(l2,Math.max(-l2,(l2*l2-l1*l1+L*L)/(2*L))),h=Math.sqrt(Math.max(0,l2*l2-a*a)),q=out.clone().addScaledVector(d,-out.dot(d)).normalize(),el=L<l1+l2?sh.clone().addScaledVector(d,a).addScaledVector(q,h):P.w.clone().addScaledVector(d,-l1).addScaledVector(q,.03);
+/* E0, ek: 팔꿈치 자리를 정해 두고 싶을 때. ek 가 0이면 E0, 1이면 알아서 굽힌다 */
+function solveArm(m,P,sh,out,E0,ek=1){const D=m.userData,at=n=>HV(D.bone[n].userData.at),l1=D.l1||(D.l1=at('ha').distanceTo(at('fa'))*D.size),l2=D.l2||(D.l2=at('fa').distanceTo(at('ua'))*D.size),d=P.w.clone().sub(sh),L=d.length();d.normalize();const a=Math.min(l2,Math.max(-l2,(l2*l2-l1*l1+L*L)/(2*L))),h=Math.sqrt(Math.max(0,l2*l2-a*a)),q=out.clone().addScaledVector(d,-out.dot(d)).normalize(),el=L<l1+l2?sh.clone().addScaledVector(d,a).addScaledVector(q,h):P.w.clone().addScaledVector(d,-l1).addScaledVector(q,.03);if(E0&&ek<1)el.lerp(E0,1-ek);
  poseArm(m,sh,el,P.w,P.f.clone().normalize(),P.n.clone().normalize(),P.c)}
 function solveHands(dt){const u=gunG.userData;if(!u.rh||!gunG.visible)return;gunG.updateMatrix();gInv.copy(gunG.matrix).invert();const k=gun(),r=reloadT>0?1-reloadT/reloadD:0,[L,Rr]=handPose(u,k,r),s=u.hs||(u.hs={l:[...L.c],r:[...Rr.c]}),q=1-Math.exp(-dt*22);
  /* 손가락은 하나씩 조금 늦게 따라온다 */
@@ -1688,16 +1689,17 @@ function reachArm(T){hand.visible=dataReady&&!!lever&&T>1.6&&T<4.35;if(!hand.vis
 /* 자다가 일어나는 손: 손가락이 꿈틀 → 두 손을 풀어 책상을 짚고 밀며 일어남 → 손을 거둠 */
 function wakeArms(T){arms.visible=dataReady&&T<5;if(!arms.visible||!arms.children.length)return;const D=[0,-1,0],q=cam.position,rx=a=>HV(a).applyQuaternion(cam.quaternion).add(q),dir=a=>HV(a).applyQuaternion(cam.quaternion),
   /* 책상 윗면(앞이 낮은 비탈)에 손바닥을 맞춘다 */top=z=>.85-(z+2.35)*.265,DN=[0,-1,-.265],
-  /* 손가락은 처음부터 끝까지 그대로 편다 */F=[-.1,-.42,-.46,-.44,-.38],
-  L0=hp([-.9,top(-2.42)+.04,-2.42],[.93,.04,-.36],DN,F),R0=hp([-.6,top(-2.4)+.085,-2.4],[-.94,-.06,-.33],DN,F),
-  L1=hp([-1.1,top(-2.37)+.04,-2.37],[.16,.265,-1],DN,F),R1=hp([-.56,top(-2.37)+.04,-2.37],[-.16,.265,-1],DN,F);
+  /* 손가락은 처음부터 끝까지 그대로 편다 */F=[.05,.1,.13,.15,.18],
+  /* 엎드려 자는 자세: 두 아래팔을 책상에 눕혀 겹치고 팔꿈치도 책상에 붙인다 */
+  L0=hp([-.79,top(-2.43)+.04,-2.43],[.97,-.03,-.22],DN,F),R0=hp([-.8,top(-2.41)+.125,-2.41],[-.96,-.16,-.2],[-.1,-1,-.265],F),EL=HV([-1.05,top(-2.35)+.05,-2.35]),ER=HV([-.55,top(-2.34)+.055,-2.34]),
+  L1=hp([-1.1,top(-2.37)+.022,-2.37],[.16,.265,-1],DN,F),R1=hp([-.56,top(-2.37)+.022,-2.37],[-.16,.265,-1],DN,F);
  /* 옮길 때는 책상에서 손을 살짝 든다 */
- const l=sst(2.0,2.5,T),r=sst(1.85,2.4,T);let L=mixP(L0,L1,l),R=mixP(R0,R1,r);L.w.y+=Math.sin(l*Math.PI)*.06;R.w.y+=Math.sin(r*Math.PI)*.09;
+ const l=sst(2.2,2.85,T),r=sst(2.0,2.65,T);let L=mixP(L0,L1,l),R=mixP(R0,R1,r);L.w.y+=Math.sin(l*Math.PI)*.06;R.w.y+=Math.sin(r*Math.PI)*.09;
  /* 몸이 다 일어날 때까지 손바닥으로 책상을 짚고 민다. 그다음 두 손을 함께 거둔다 */const lo=sst(4.2,4.85,T),drop=y=>({w:rx([y,-.85,-.2]),f:dir([0,-.5,-1]),n:dir([0,-1,.3]),c:F});L=mixP(L,drop(-.32),lo);
  R=mixP(R,drop(.34),sst(4.15,4.8,T));
- const sh=x=>rx([x,-.42,.12]),s0=[HV([-1.2,.9,-1.82]),HV([-.3,.92,-1.82])],k=sst(1.9,2.7,T);solveArm(arms.children[0],L,s0[0].lerp(sh(-.27),k),HV([-1,-.7*k,-.3+.6*k]));solveArm(arms.children[1],R,s0[1].lerp(sh(.27),k),HV([1,-.7*k,-.3+.6*k]))}
+ const sh=x=>rx([x,-.42,.12]),s0=[HV([-1.0,1.03,-2.13]),HV([-.6,1.03,-2.13])],k=sst(2.05,3,T);solveArm(arms.children[0],L,s0[0].lerp(sh(-.27),k),HV([-1,-.7*k,-.3+.6*k]),EL,l);solveArm(arms.children[1],R,s0[1].lerp(sh(.27),k),HV([1,-.7*k,-.3+.6*k]),ER,r)}
 /* [시각, x, y, z, 좌우, 상하, 기울기] */
-const WAKE_PATH=[[0,-.75,1.3,-1.98,0,-.6,.6],[2.05,-.75,1.3,-1.98,0,-.6,.6],[3.1,-.83,1.44,-1.9,0,-.62,.12],[4.1,-.88,1.5,-1.82,0,-.12,0],[5.2,0,1.65,-1.3,0,-.05,0],[6.8,0,1.65,-1.1,-Math.PI,-.05,0],[10.2,0,1.65,1.3,-Math.PI,-.05,0],[12.6,0,1.68,1.4,0,-.08,0]];
+const WAKE_PATH=[[0,-.8,1.16,-2.17,0,-.88,0],[2.05,-.8,1.16,-2.17,0,-.88,0],[3.2,-.83,1.42,-1.93,0,-.62,0],[4.1,-.88,1.5,-1.82,0,-.12,0],[5.2,0,1.65,-1.3,0,-.05,0],[6.8,0,1.65,-1.1,-Math.PI,-.05,0],[10.2,0,1.65,1.3,-Math.PI,-.05,0],[12.6,0,1.68,1.4,0,-.08,0]];
 const GO_PATH=[[0,0,1.68,1.4,0,-.08,0],[2.2,.98,1.74,-1.22,-.14,-.4,0],[3.6,.98,1.74,-1.22,-.14,-.4,0],[4.6,0,1.72,-1.7,0,.04,0],[12,0,1.72,-1.7,0,.04,0]];
 /* 지점마다 멈추지 않고 이어서 움직인다. 방향이 바뀌거나 쉬는 곳에서만 속도가 0 */
 function follow(path,t){let i=0;while(i<path.length-2&&t>path[i+1][0])i++;const a=path[i],b=path[i+1],h=b[0]-a[0],u=Math.max(0,Math.min(1,(t-a[0])/h)),u2=u*u,u3=u2*u;

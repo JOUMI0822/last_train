@@ -184,10 +184,11 @@ function bossRoar(){snd(t=>{const d=1.7,f=82,sh=ac.createWaveShaper(),c=new Floa
  const s=osc('sine',62,t,d);s.frequency.exponentialRampToValueAtTime(38,t+d);s.connect(env(t,.15,d,.3))})}
 function squeal(){snd(t=>{for(const[f,v]of[[2350,.07],[3120,.04]]){const o=osc('sawtooth',f,t,1.8),w=osc('sine',23,t,1.8),wg=ac.createGain();wg.gain.value=45;w.connect(wg).connect(o.frequency);o.frequency.linearRampToValueAtTime(f*.82,t+1.8);o.connect(filt('bandpass',f,8)).connect(env(t,.35,1.8,v*3))}})}
 /* 계속 깔리는 소리: 달릴 때의 바퀴 굉음과 바깥 바람 */
-let amb=null;function ambient(){if(!ac||!nb&&(snd(()=>{}),!nb))return;const t=ac.currentTime;loadRail();loadBuzz();if(bed)bed.gain.setTargetAtTime(S.phase=='crash'||S.phase=='end'?0:.045,t,.3);
+const HUM=.4;
+let amb=null;function ambient(){if(!ac||!nb&&(snd(()=>{}),!nb))return;const t=ac.currentTime;loadRail();loadBuzz();if(bed)bed.gain.setTargetAtTime(S.phase=='crash'||S.phase=='end'?0:.045*HUM,t,.3);
  if(!amb){const loop=(type,f,q)=>{const n=ac.createBufferSource(),g=ac.createGain();n.buffer=nb;n.loop=true;g.gain.value=0;n.connect(filt(type,f,q)).connect(g).connect(ac.destination);n.start();return g};amb={roll:loop('lowpass',170,.7),iron:loop('bandpass',620,1.4),wind:loop('bandpass',380,.8)}}
  const P=S.phase,v=P=='fight'?(S.brk&&S.brk.on?0:1):P=='arrive'?Math.max(0,1-arrT/(ARR-1)):P=='pullout'?Math.max(0,Math.min(1,(arrT-.8)/(OUT-.8))):0,out=P=='intro'||P=='end'||P=='crash'?0:1;
- amb.roll.gain.setTargetAtTime(.55*v,t,.25);amb.iron.gain.setTargetAtTime(.07*v,t,.25);amb.wind.gain.setTargetAtTime(out*(.035+.05*v)*(.7+.3*Math.sin(t*.7)),t,.4)}
+ amb.roll.gain.setTargetAtTime(HUM*.55*v,t,.25);amb.iron.gain.setTargetAtTime(HUM*.07*v,t,.25);amb.wind.gain.setTargetAtTime(HUM*out*(.035+.05*v)*(.7+.3*Math.sin(t*.7)),t,.4)}
 addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 /* 아이패드·아이폰: 화면을 직접 건드린 순간에만 소리를 켤 수 있고, 무음 모드에서도 들리게 '재생'으로 알린다 */
 function unlockAudio(){try{if(navigator.audioSession)navigator.audioSession.type='playback';ac||(ac=new (window.AudioContext||window.webkitAudioContext)());

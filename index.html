@@ -240,7 +240,7 @@ const CHECK={
 /* 출신: 말하는 출신(v.home)이 증명서의 출신과 같아야 진짜다 */
 const HOMES=[['눈꽃역','역 앞 시계탑까지 얼어붙었어요.'],['등대마을','바다가 꽁꽁 얼어서 걸어서 건넜어요.'],['강철시','공장 굴뚝 불이 며칠 전에 꺼졌죠.'],['솔숲마을','땔감이 다 떨어져서 떠날 수밖에 없었어요.'],['탄광촌','갱도 안에 숨어서 버텼어요.'],['남문시장','시장 천막이 눈에 다 무너졌어요.']];
 const askSay=v=>{const[h,l]=HOMES[v.home];return v.r.ask==3?`"${h}… ${h}… 문. 열어. 주세요."`:v.r.ask==2?`"${h}… 이었나? 글쎄요, 너무 추워서 기억이 흐려요."`:`"${h}에서 왔어요. ${l}"`};
-/* 뒤돌게 한 뒤에는 증명서를 요구해도 뒤돈 채로 있는다. 다른 질문을 하면 앞을 본다 */
+/* 뒤돌게 한 뒤 증명서를 요구하면 앞으로 돌아서 건넨 다음 다시 뒤돈다. 다른 질문을 하면 앞을 본다 */
 const facingBack=v=>v.seen.filter(k=>k!='cert').pop()=='back';
 const JOB_NAME=['정비사','간호사','농부','군인','학생','상인'];
 /* 증명서: 진짜는 ❄️ 도장, 남부선 관리국, 발급 30일 이내, 직업과 출신 일치. 위조는 그중 하나가 틀린다 */
@@ -542,20 +542,21 @@ function motionFx(t,dt){if(S.phase!='motion'||!motion){if(mG){scene.remove(mG);m
 let aimK=0,turnK=0;
 /* ---------- 증명서 제출 ----------
    방문자가 문 앞까지 다가오면 나는 고개를 숙여 문 아래 투입구를 본다. 덮개가 열리고 손이 증명서를 밀어 넣는다.
-   나는 구멍에서 받아 창턱에 세워 두고, 방문자는 물러난다. 뒤돌아 있으면 등 뒤로 건넨다 */
+   나는 구멍에서 받아 창턱에 세워 두고, 방문자는 물러난다. 뒤돌아 있었으면 앞으로 돌아서서 건네고, 다 건네면 다시 뒤돈다 */
 let paper=null,giveArm=null,subV=null,subT=0;const SUB_END=3.5;
+const facesDoor=v=>v.seen.includes('cert')&&giving(v)&&(subV!==v||subT<2.9);
 const giving=v=>!!R&&dataReady&&!still()&&!v.cert.lost&&!v.gvn;
 function submitFx(dt){const v=S.phase=='meet'&&S.v,on=v&&v.seen.includes('cert')&&!v.cert.lost;
  if(!on||act){if(paper)paper.visible=false;if(giveArm)giveArm.visible=false;if(!on)subV=null;return}
- if(subV!==v){subV=v;subT=giving(v)?0:99;if(subT){v.gvn=1}}
+ if(subV!==v){subV=v;subT=giving(v)?(turnK>.1?-.75:0):99;if(subT>9)v.gvn=1}
  const T0=subT;subT+=dt;const T=subT;if(!paper){paper=new THREE.Mesh(new THREE.PlaneGeometry(.245,.178),lamb({color:0xc4c0b8,side:THREE.DoubleSide,roughness:.9}));paper.rotation.order='YXZ';paper.castShadow=true;scene.add(paper)}
  const tx=certTex(v.cert);if(paper.material.map!==tx){paper.material.map=tx;paper.material.needsUpdate=true}
  const cue=a=>T0<a&&T>=a;if(cue(.85)){sfx(520,.12,.5);sfx(1900,.1,.25)}if(cue(1.45)||cue(2.4))sfx(2600,.16,.3);if(cue(2.95))sfx(420,.12,.5);if(cue(3.35))sfx(300,.08,.3);
- const vp=visG.children[0],REST=HV([1.975,1.332,.24]),back=facingBack(v),look=sst(.35,1,T)*(1-sst(2.65,3.4,T))*(1-aimK);
+ const vp=visG.children[0],REST=HV([1.975,1.332,.24]),look=sst(.35,1,T)*(1-sst(2.65,3.4,T))*(1-aimK);
  /* 구멍이 보이게 반걸음 물러나 고개를 숙인다 */
  if(look>0){cam.position.x-=.2*look;cam.position.y-=.12*look;cam.rotation.x-=.44*look;flashL.intensity=1.1*look}
  if(vp&&vp.userData.body&&T<5.8){const near=sst(0,.95,T)*(1-sst(2.7,3.8,T)),arm=sst(.7,1.3,T)*(1-sst(2.4,2.8,T)),u=vp.userData;vp.position.x-=1.72*near;
-  if(arm>0){const m=(a,b)=>a.map((q,i)=>mixv(q,b[i],arm));u.hold={s:back?'R':'L',ua:m([.04,0,0],back?[.75,0,.05]:[-.7,0,-.04]),fa:m([-.2,0,0],back?[-.05,0,0]:[-.34,0,-.05]),sub:1}}else if(u.hold&&u.hold.sub)u.hold=null}
+  if(arm>0){const m=(a,b)=>a.map((q,i)=>mixv(q,b[i],arm));u.hold={s:'L',ua:m([.04,0,0],[-.7,0,-.04]),fa:m([-.2,0,0],[-.34,0,-.05]),sub:1}}else if(u.hold&&u.hold.sub)u.hold=null}
  /* 구멍을 드나드는 방문자의 손. 팔꿈치 위쪽은 문에 가려진다 */
  if(!giveArm){giveArm=new THREE.Group();scene.add(giveArm);if(dataReady)realArm(giveArm,true)}
  const slide=sst(1.3,1.9,T),pull=sst(2.35,2.75,T),SLOT=HV([mixv(2.34,1.86,slide),1.035,0]);giveArm.visible=dataReady&&T>1.2&&T<2.8;
@@ -571,7 +572,7 @@ function meetFx(t,dt){if(S.phase!='meet'){act=null;aim=false;aimK=0;gunG.rotatio
  aimK+=((aim?1:0)-aimK)*Math.min(1,dt*6);if(shutter)shutter.position.z=aimK*.38;
  const vp=visG.children[0];if(aimK>.02){cam.position.x+=(1.2-cam.position.x)*aimK;cam.position.y=1.65-.35*aimK;cam.rotation.x+=(-.12-cam.rotation.x)*aimK;
   if(gun()+evo(gun())!==shownGun){shownGun=gun()+evo(gun());gunG.userData.spin=null;buildGun()}gunG.visible=true;gunG.position.set(.2*(1-aimK),-.15-.4*(1-aimK),-.55);gunG.rotation.x=-.12;muzzle.visible=false;solveHands(dt)}
- turnK+=((!act&&S.v&&facingBack(S.v)?1:0)-turnK)*Math.min(1,dt*(act?14:4));if(vp)vp.rotation.y=-Math.PI/2+turnK*Math.PI; // 문 앞에서 행동하면 바로 앞으로 돌아선다
+ turnK+=((!act&&S.v&&facingBack(S.v)&&!facesDoor(S.v)?1:0)-turnK)*Math.min(1,dt*(act?14:5));if(vp)vp.rotation.y=-Math.PI/2+turnK*Math.PI; // 문 앞에서 행동하면 바로 앞으로 돌아선다
  if(!act||!vp)return;const A=act,T=(A.t+=dt),inf=S.v.inf;
  if(A.type=='shoot'){if(!A.done&&T>.12){A.done=true;sfx(1800,.5,1);sfx(90,.8,1);tracer(new THREE.Vector3(4.4,1.1,0));
     bleed(4.35,1.15,0,26,2.2,[.8,0]);flashAt(muzzle.getWorldPosition(new THREE.Vector3()),.5);smoke(muzzle.getWorldPosition(new THREE.Vector3()),4)}
@@ -1175,13 +1176,13 @@ const barHold=(C,a,f,s,c,A=.085,B=.033)=>{const n=a.clone().cross(f).multiplySca
  standHold=([y,z,t],s,o,c,A,B)=>{const a=HV([0,Math.cos(t),-Math.sin(t)]);return barHold(HV([0,y,z]).addScaledVector(a,-.008),a,HV([0,-Math.sin(t),-Math.cos(t)]).applyAxisAngle(a,s*o),s,c,A,B)};
 /* 매그넘 손잡이: [가운데 y, z, 기울기]. 오른손이 감아쥐고 왼손이 그 손가락 위를 덮는다 */
 const MAGG=[-.088,.107,.33];
-const HOLD=[.75,1.12,1.2,1.24,1.26],PINCH=[.7,.8,.95,1.1,1.2],PUSH=[.1,.22,.2,.24,.32],LOOSE=[.1,.4,.45,.5,.6];
+const HOLD=[.0,.85,1.05,1.1,1.1,.6],PINCH=[.7,.8,.95,1.1,1.2],PUSH=[.1,.22,.2,.24,.32],LOOSE=[.1,.4,.45,.5,.6];
 /* 앞손: 총열 덮개를 밑에서 받쳐 쥔다. 권총은 두 손으로 감싼다 */
-const under=(x,y,z,c=HOLD)=>hp([x-.082,y-.03,z+.066],[.8,.08,-.58],[-.04,1,.06],c);
+const under=(x,y,z,c=HOLD)=>hp([x-.048,y-.03,z+.075],[.7,.08,-.72],[.4,.95,.05],c);
 /* 총 밑면이 실제로 어디인지 재서 손바닥을 거기에 댄다. 그래야 손이 총을 뚫거나 허공을 쥐지 않는다 */
 function underside(z){gunG.updateWorldMatrix(true,true);const M=gunG.matrixWorld,A=HV([0,-.6,z]).applyMatrix4(M),d=HV([0,.6,z]).applyMatrix4(M).sub(A),L=d.length(),rc=new THREE.Raycaster(A,d.normalize(),0,L),ms=[];rc.camera=cam;const walk=o=>{if(!o.visible||o.userData.arm)return;if(o.isMesh)ms.push(o);o.children.forEach(walk)};gunG.children.forEach(walk);const q=rc.intersectObjects(ms,false)[0];return q?q.distance/L*1.2-.6:null}
 /* 총마다 오른손이 손잡이 겉면에 닿는 자리: 손목 x, y, z, 손가락 기울기 y, x, 손바닥 기울기, 손가락 굽힘. 손잡이 모양에 대고 재서 찾은 값 */
-const RHOLD={pistol:[.047,-.075,.195,.057,.131,.228,[1.4,.14,1.42,1.5,1.5,.4]],shotgun:[.046,-.105,.218,.135,.131,.204,[-.2,.3,1.5,1.5,1.5,0]],'shotgun+':[.05,-.117,.178,.116,-.129,.002,[1.4,.46,.78,.78,1.26,.8]],smg:[.039,-.09,.204,-.123,.186,.164,[.2,.38,1.5,1.5,1.5,.4]],sniper:[.053,-.111,.186,-.05,-.01,.091,[-.2,.46,1.58,1.5,1.5,.4]]};
+const RHOLD={pistol:[.047,-.075,.195,.057,.131,.228,[1.4,.14,1.42,1.5,1.5,.4]],'shotgun+':[.05,-.117,.178,.116,-.129,.002,[1.4,.46,.78,.78,1.26,.8]],};
 const LREST={'smg+':()=>overHold(HEAVY['smg+'].l,-1,.1,[...BARC]),'sniper+':()=>standHold(BZ.l,-1,.75,[...BARC]),pistol:()=>hp([-.07,-.125,.19],[.42,.16,-.9],[.88,.12,.4],[.12,.95,1,1.05,1.1]),'pistol+':()=>standHold([MAGG[0]-.014,MAGG[1]+.004,MAGG[2]],-1,.35,[.2,.56,.62,.62,.56,-.2],.072,.05)};
 function addHands(k){if(!dataReady||noHands)return;const mk=left=>{const g=new THREE.Group();g.userData.arm=1;gunG.add(g);return longSleeve(realArm(g,left,.88))};gunG.userData.rh=mk(false);gunG.userData.lh=mk(true);gunG.userData.hs=null;const l=LHAND[k+(evo(k)?'+':'')];if(l&&!l[3]){l[3]=1;l[1]=underside(l[2])??l[1]}}
 /* 눈 기준 자세를 총 기준으로 바꾼다 */
@@ -1208,14 +1209,19 @@ function handPose(u,k,r){const e=!!evo(k),key=k+(e?'+':''),on=reloadT>0,R0=LREST
   else if(u.mag){const p=u.mag.position,H=hp([p.x-.085,p.y-(k=='smg'?.05:.03),p.z+.075],[.72,.05,-.65],[.75,.55,-.1],[.6,.9,.95,1,1.05]),C=hp([-.1,.045,-.25+.05*bump0((r-.8)/.12)],[.7,.25,-.6],[.6,-.75,-.2],[.4,1.1,1.15,1.2,1.2]);
    L=mixP(rest,H,seg(.02,.1));if(k=='smg'){L=mixP(L,C,seg(.71,.78));L=mixP(L,rest,seg(.92,1))}else L=mixP(L,rest,seg(.64,.76))}}
  /* 오른손: 검지는 방아쇠울 옆에 펴 두었다가 쏠 때만 당긴다 */
- const fire=k=='smg'&&held&&flash>-.12&&!on?1:cycT<.13?1:0;const[X,Y,ZZ,FY,FX,NY,RC]=RHOLD[key]||RHOLD.smg;let Rr=hp([X,Y,ZZ],[FX,FY,-1],[-1,NY,-FX],[RC[0],RC[1]+(on?-.1:.3*fire),RC[2],RC[3],RC[4],RC[5]]);
+ const fire=k=='smg'&&held&&flash>-.12&&!on?1:cycT<.13?1:0;const[X,Y,ZZ,FY,FX,NY,RC]=RHOLD[key]||RHOLD.pistol;let Rr=hp([X,Y,ZZ],[FX,FY,-1],[-1,NY,-FX],[RC[0],RC[1]+(on?-.1:.3*fire),RC[2],RC[3],RC[4],RC[5]]);
  if(key=='pistol+')Rr=standHold(MAGG,1,.35,[.35,(on?.3:.42+.3*fire),.92,.87,.7,-.2],.077,.0355);
+ if(GRIPS[key])Rr=standHold(GRIPS[key],1,.35,[.35,(on?.3:.42+.3*fire),.92,.87,.7,-.2],.077,.0355);
  if(u.rifle){const b=u.rifle,z=b.userData.hd.rotation.z,K=b.position,G=b.userData.w||0,H=hp([K.x+.077*Math.cos(z)+.05,K.y+.077*Math.sin(z)-.03,K.z+.03+.1],[-.4,.06,-.9],[-.8,-.35,.3],[.5,.95,1.15,1.25,1.3]);Rr=mixP(Rr,H,G)}
  const hv=heavy(k);if(hv){const c=[...BARC];c[1]=on?.4:.5+.25*fire;if(k=='smg'){c[1]=.7;c[0]=-.3+.22*fire;c[5]=.6+.1*fire}Rr=k=='smg'?overHold(hv.r,1,.1,c):standHold(BZ.r,1,.45,c)}
  return[L,Rr]}
 const bump0=q=>q>0&&q<1?Math.sin(q*Math.PI):0;
 /* 손잡이: 뒤로 조금 누운 옆모습 */
-const GRIP=[[.062,-.03],[.15,-.03],[.156,-.06,.146,-.045],[.172,-.185,.166,-.12],[.163,-.2,.175,-.2],[.108,-.2],[.098,-.188,.098,-.2],[.078,-.09,.094,-.13],[.062,-.055,.072,-.06]];
+/* 손에 감기는 권총식 손잡이. 총마다 [가운데 y, z, 기울기] 이고 오른손도 같은 값을 보고 쥔다 */
+const GRIPS={sniper:[-.092,.137,.33],shotgun:[-.096,.121,.33],smg:[-.098,.121,.33]};
+const palmGrip=(p,k,W,K)=>{const y=GRIPS[k][0]+.092,z=GRIPS[k][1]-.137,at=q=>q.map(v=>[v[0]+z,v[1]+y,...v.slice(2)]);
+ swell(p,at([[.112,-.024,.018,.034,2.6,.9],[.1245,-.051,.0168,.0265,2.4,1.08],[.1305,-.072,.0166,.0225,2.2,1.18],[.136,-.089,.0168,.0205,2.2,1.22],[.141,-.104,.0168,.022,2.2,1.25],[.147,-.122,.0166,.0205,2.2,1.27],[.1525,-.138,.0168,.0225,2.2,1.29],[.16,-.156,.0182,.0245,2.3,1.3],[.168,-.177,.02,.028,2.4,1.32]]),W,{r:.008});
+ swell(p,at([[.1675,-.176,.0205,.0286,2.6,1.33],[.17,-.184,.0205,.0286,2.6,1.33],[.172,-.19,.019,.026,2.6,1.33]]),K,{r:.003})};
 /* 같이 움직이는 부품은 재질별로 한 덩어리로 합쳐 그리는 횟수를 줄인다 (휴대폰용) */
 function packGun(g,key){const by=new Map();[...g.children].forEach((m,i)=>{if(!m.isMesh){if(m!=muzzle&&m!=gunG.userData.cell)packGun(m,key+'/'+i);return}if(!m.visible||m.children.length||m.material.transparent)return;(by.get(m.material)||by.set(m.material,[]).get(m.material)).push(m)});let n=0;
  for(const[M,L]of by){n++;if(L.length<2)continue;const G=cached('pack'+key+':'+n,()=>{const o={position:[],normal:[],uv:[]};for(const m of L){m.updateMatrix();const q=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();q.applyMatrix4(m.matrix);for(const t in o)for(const v of q.attributes[t].array)o[t].push(v)}const r=new THREE.BufferGeometry();for(const t in o)r.setAttribute(t,new THREE.Float32BufferAttribute(o[t],t=='uv'?2:3));return r});g.remove(...L);const m=new THREE.Mesh(G,M);m.castShadow=L[0].castShadow;m.receiveShadow=L[0].receiveShadow;g.add(m)}}
@@ -1271,36 +1277,36 @@ function buildGun(){gunG.clear();const u=gunG.userData;for(const k of['belt','cy
   const ring=add(p,cached('fs2',()=>new THREE.TorusGeometry(.0165,.0028,10,34)),0,0,.0965,-.368);ring.material=D;ex(p,[[-.016,0],[.016,0],[.008,.052],[-.008,.052]],.014,D,{b:.0025,y:.03,z:-.368});slab(p,.0028,.016,.003,D,0,.09,-.368);
   lat(p,[[-.012,.0001],[-.012,.0105],[-.009,.0128],[.009,.0128],[.012,.0105],[.012,.0001]],D,0,.079,.128).rotation.y=Math.PI/2;ex(p,[[-.02,0],[.02,0],[.014,.014],[-.014,.014]],.022,D,{b:.002,y:.061,z:.128});for(const a of[.4,2.0,3.6]){const h=rodz(p,.0026,.0265,GM.hole(),0,.079+Math.sin(a)*.0075,.128+Math.cos(a)*.0075);h.rotation.y=Math.PI/2}
   const m=new THREE.Group();m.position.set(0,-.14,-.08);p.add(m);ex(m,[[.026,.09],[-.03,.09],[-.056,-.1,-.032,0],[-.002,-.118],[.026,.0,.018,-.05]],.027,D,{b:.0035});for(const x of[-.0138,.0138]){for(const d of[0,.019])ex(m,[[.013-d,.05],[.007-d,.05],[-.02-d,-.08,.002-d,-.01],[-.013-d,-.083],[.013-d,.0,.007-d,-.03]],.002,B,{b:.0007,x});}ex(m,[[-.061,-.096],[.004,-.119],[.003,-.129],[-.062,-.11],[-.067,-.103]],.033,P,{b:.0035});u.mag=m;
-  ex(p,GRIP,.043,P,{b:.0135});for(const x of[-.0206,.0206])for(let i=0;i<10;i++)slab(p,.0016,.0026,.046,GM.rub(),x,-.075-i*.0098,.119+i*.0018).rotation.x=.14;trig(p,.03,-.03,D);guard0(p,P,-.03,.03,.017);tip=-.48}
+  palmGrip(p,'smg',P,GM.rub());trig(p,.03,-.03,D);guard0(p,P,-.03,.03,.017);tip=-.48}
  if(k=='sniper'&&!evo(k)){const B=GM.blue(),K=GM.park(),W=woodMat(0x6e3d20);
-  /* 엄지 구멍이 뚫린 통나무 개머리판 */
-  ex(p,[[.15,.034],[-.33,.034],[-.352,.018,-.35,.034],[-.335,-.006,-.352,-.003],[-.14,-.026],[-.02,-.034],[.05,-.035],[.078,-.05,.072,-.036],[.09,-.1,.084,-.07],[.106,-.186,.1,-.15],[.12,-.2,.109,-.2],[.16,-.2],[.19,-.176,.182,-.2],[.25,-.14,.208,-.142],[.335,-.146],[.345,-.138],[.345,.018],[.335,.026],[.235,.028],[.185,.014,.205,.024]],.05,W,{b:.0165,hole:[[[.19,-.016],[.262,-.012,.23,-.004],[.276,-.03,.28,-.014],[.24,-.1,.27,-.09],[.195,-.118,.214,-.112],[.176,-.1,.178,-.118],[.166,-.05,.17,-.075],[.19,-.016,.166,-.022]]]});
-  ex(p,[[.343,.024],[.357,.022],[.36,-.06,.363,-.02],[.357,-.144],[.343,-.146]],.045,GM.rub(),{b:.0055});for(let i=0;i<7;i++)slab(p,.03,.0028,.003,GM.hole(),0,.0-i*.021,.3585);slab(p,.0445,.13,.0025,GM.hole(),0,-.06,.3425);
-  for(const x of[-.0243,.0243]){for(let i=0;i<9;i++)slab(p,.0014,.024,.0018,GM.hole(),x,-.004,-.31+i*.012).rotation.x=.5;for(let i=0;i<9;i++)slab(p,.0014,.024,.0018,GM.hole(),x,-.004,-.31+i*.012).rotation.x=-.5}
+  /* 호두나무 개머리판: 총몸을 받치는 앞덮개, 따로 내려온 권총식 손잡이, 어깨에 대는 뒤판 */
+  ex(p,[[.13,.031],[-.33,.031],[-.352,.015,-.35,.031],[-.335,-.004,-.352,-.001],[-.14,-.02],[-.02,-.031],[.09,-.034],[.15,-.034],[.195,-.031,.175,-.034],[.25,-.058,.225,-.034],[.345,-.122],[.345,.028],[.335,.034],[.215,.034],[.17,.022,.195,.033]],.044,W,{b:.0155});
+  palmGrip(p,'sniper',W,K);
+  ex(p,[[.343,.026],[.357,.024],[.361,-.05,.364,-.015],[.357,-.122],[.343,-.124]],.041,GM.rub(),{b:.0055});for(let i=0;i<6;i++)slab(p,.028,.0028,.003,GM.hole(),0,.004-i*.021,.3588);slab(p,.0425,.12,.0025,GM.hole(),0,-.05,.3425);
   /* 총몸과 총열 */
   exz(p,[[-.013,.02],[.013,.02],[.021,.006,.0205,.018],[.021,-.012],[-.021,-.012],[-.021,.006],[-.013,.02,-.0205,.018]],.26,B,0,.046,.02,.003);slab(p,.004,.018,.08,GM.hole(),.0202,.053,.0);rail(p,-.11,.09,.064,.02,B);
   barrel(p,-.725,-.1,.0118,B,0,.046,.55);lat(p,[[-.42,.0118],[-.2,.0155],[-.13,.0195],[-.1,.0205]],B,0,.046);
   lat(p,[[-.79,.0068],[-.789,.0148],[-.72,.016],[-.712,.0135],[-.706,.0119]],K,0,.046);for(const s of[-1,1])for(let i=0;i<3;i++){const h=slab(p,.006,.013,.0075,GM.hole(),s*.0145,.046,-.772+i*.0175);h.rotation.y=s*.35}
   /* 조준경: 몸통, 고무 눈가리개, 조절 손잡이 */
   const M=GM.lensB||(GM.lensB=gm(0x17191c,.55,.48));
-  lat(p,[[-.245,.0265],[-.244,.0325],[-.236,.0335],[-.228,.0325],[-.17,.0315],[-.12,.0165],[.05,.0165],[.072,.0235],[.1,.025],[.103,.0268],[.12,.0268],[.123,.025],[.148,.026],[.154,.0235],[.156,.021]],M,0,.112,-.02,34);for(let i=0;i<16;i++){const a=i*Math.PI/8;slab(p,.0025,.0025,.015,GM.hole(),Math.cos(a)*.0268,.112+Math.sin(a)*.0268,.0915)}
-  for(const[z,r,d]of[[-.232,.0275,-1],[.146,.0225,1]]){const L=add(p,cached('lens'+r,()=>new THREE.CircleGeometry(r,30)),0,0,.112,z-.02);L.material=GM.lens||(GM.lens=lamb({color:0x1a2c48,metalness:.9,roughness:.06}));if(d<0)L.rotation.y=Math.PI}
+  lat(p,[[-.234,.0001],[-.236,.0275],[-.245,.0295],[-.244,.0325],[-.236,.0335],[-.228,.0325],[-.17,.0315],[-.12,.0165],[.05,.0165],[.072,.0235],[.1,.025],[.103,.0268],[.12,.0268],[.123,.025],[.148,.026],[.154,.0245],[.156,.0225],[.147,.0215],[.145,.0001]],M,0,.112,-.02,34);for(let i=0;i<16;i++){const a=i*Math.PI/8;slab(p,.0025,.0025,.015,GM.hole(),Math.cos(a)*.0268,.112+Math.sin(a)*.0268,.0915)}
+  for(const[z,r,d]of[[-.238,.0282,-1],[.149,.0216,1]]){const L=add(p,cached('lens'+r,()=>new THREE.CircleGeometry(r,30)),0,0,.112,z-.02);L.material=GM.lens||(GM.lens=lamb({color:0x1a2c48,metalness:.9,roughness:.06}));if(d<0)L.rotation.y=Math.PI}
   exz(p,[[-.0155,.0175],[.0155,.0175],[.0195,.012],[.0195,-.012],[.0155,-.0175],[-.0155,-.0175],[-.0195,-.012],[-.0195,.012]],.036,M,0,.112,-.045,.003);
   for(const[x,y,rx,ry]of[[0,.129,1,0],[.0195,.112,0,1]]){const g=new THREE.Group();g.position.set(x,y,-.045);if(rx)g.rotation.x=Math.PI/2;if(ry)g.rotation.y=-Math.PI/2;p.add(g);lat(g,[[-.02,.0001],[-.02,.0115],[-.018,.0128],[-.006,.0128],[-.004,.011],[.001,.011]],M,0,0,0,24);for(let i=0;i<14;i++){const a=i*Math.PI/7;slab(g,.0018,.0018,.01,GM.hole(),Math.cos(a)*.0128,Math.sin(a)*.0128,-.012)}}
   for(const z of[-.095,.035]){lat(p,[[-.009,.0165],[-.009,.021],[.009,.021],[.009,.0165]],K,0,.112,z);ex(p,[[-.0105,0],[.0105,0],[.0085,.026],[-.0085,.026]],.024,K,{b:.0025,y:.068,z});for(const x of[-.0215,.0215])screw(p,x,.112,z,.0035);screw(p,.014,.077,z,.0045)}
   const bg=new THREE.Group();bg.position.set(.0,.05,.14);p.add(bg);rodz(bg,.0125,.13,GM.steel(),0,0,0);lat(bg,[[-.0,.0125],[.006,.016],[.028,.016],[.034,.01],[.034,.0001]],B,0,0,.055);
   const hd=new THREE.Group();bg.add(hd);{const a=lat(hd,[[-.031,.0055],[.01,.006],[.031,.0075]],GM.steel(),.04,-.004,.03);a.rotation.y=-Math.PI/2;ball(hd,.0145,0,.077,-.008,.03).material=GM.steel()}hd.rotation.z=-.45;bg.userData.hd=hd;u.rifle=bg;
-  const m=new THREE.Group();m.position.set(0,-.055,-.06);p.add(m);ex(m,[[.045,.03],[-.05,.03],[-.05,-.034],[-.044,-.042,-.05,-.041],[.036,-.046],[.043,-.04,.042,-.046]],.029,GM.poly(),{b:.005});for(const x of[-.0148,.0148])for(let i=0;i<3;i++)ex(m,[[.03-i*.022,.0],[.026-i*.022,.0],[.026-i*.022,-.034],[.03-i*.022,-.034]],.0016,GM.rub(),{b:.0005,x});u.mag=m;ex(p,[[.052,.004],[-.058,.004],[-.06,-.004],[.056,-.004]],.036,B,{b:.002,y:-.034,z:-.06});trig(p,.028,-.02,B);guard0(p,B,-.022,.026,.014);
+  const m=new THREE.Group();m.position.set(0,-.055,-.06);p.add(m);ex(m,[[.045,.03],[-.05,.03],[-.05,-.034],[-.044,-.042,-.05,-.041],[.036,-.046],[.043,-.04,.042,-.046]],.029,GM.poly(),{b:.005});for(const x of[-.0148,.0148])for(let i=0;i<3;i++)ex(m,[[.03-i*.022,.0],[.026-i*.022,.0],[.026-i*.022,-.034],[.03-i*.022,-.034]],.0016,GM.rub(),{b:.0005,x});u.mag=m;ex(p,[[.052,.004],[-.058,.004],[-.06,-.004],[.056,-.004]],.036,B,{b:.002,y:-.034,z:-.06});trig(p,.046,-.02,B);guard0(p,B,-.022,.036,.014);
   /* 어깨끈 고리와 접힌 두 다리 받침 */
-  for(const[z,y]of[[-.29,-.021],[.3,-.157]]){const r=add(p,cached('sw',()=>new THREE.TorusGeometry(.0105,.0022,6,18)),0,0,y,z);r.material=K;rodz(p,.004,.008,K,0,y+.0105,z).rotation.x=Math.PI/2}
+  for(const[z,y]of[[-.29,-.021],[.3,-.102]]){const r=add(p,cached('sw',()=>new THREE.TorusGeometry(.0105,.0022,6,18)),0,0,y,z);r.material=K;rodz(p,.004,.008,K,0,y+.0105,z).rotation.x=Math.PI/2}
   ex(p,[[-.014,.008],[.014,.008],[.01,-.012],[-.01,-.012]],.03,K,{b:.003,y:.002,z:-.36});for(const x of[-.019,.019]){const l=lat(p,[[-.17,.0001],[-.17,.0068],[-.15,.0078],[-.148,.0055],[0,.006],[.002,.0001]],B,x,-.006,-.36);l.rotation.x=.045}
   tip=-.8}
  if(evo(k))tip=evoGun(k);
  if(k=='shotgun'){const g=new THREE.Group();for(const x of evo(k)?[-.02,.02]:[0]){lat(g,[[-.04,.0001],[-.04,.014],[-.034,.0165],[.036,.0165]],GM.red(),x,0,0,18);lat(g,[[.018,.0166],[.018,.0172],[.05,.0172],[.051,.0195],[.055,.0195],[.055,.0001]],GM.brass(),x,0,0,18)}g.visible=false;gunG.add(g);gunG.userData.shells=g}
  /* 개머리판 */
- if(k=='shotgun'&&!evo(k)){const w=woodMat(0x6b3a1e);ex(p,[[.138,.032],[.2,.014,.17,.028],[.26,.012,.225,.006],[.345,.004],[.345,-.13],[.334,-.136],[.232,-.104,.27,-.112],[.194,-.13,.2,-.098],[.194,-.186,.19,-.16],[.18,-.202,.196,-.202],[.126,-.202],[.111,-.188,.113,-.202],[.09,-.09,.106,-.14],[.092,-.046,.08,-.052],[.138,-.034]],.048,w,{b:.018});
+ if(k=='shotgun'&&!evo(k)){const w=woodMat(0x6b3a1e);ex(p,[[.138,.032],[.2,.014,.17,.028],[.26,.012,.225,.006],[.345,.004],[.345,-.13],[.334,-.136],[.245,-.074,.275,-.11],[.18,-.046,.215,-.047],[.092,-.046,.08,-.052],[.138,-.034]],.048,w,{b:.018});
   ex(p,[[.343,.004],[.357,.002],[.361,-.06,.364,-.03],[.356,-.13],[.343,-.132]],.044,GM.rub(),{b:.0055});for(let i=0;i<6;i++)slab(p,.03,.0028,.003,GM.hole(),0,-.014-i*.02,.3588);slab(p,.045,.13,.0025,GM.hole(),0,-.064,.3425);
-  for(const x of[-.0232,.0232])for(const d of[.55,-.55])for(let i=0;i<9;i++)slab(p,.0013,.05,.0014,GM.hole(),x,-.125,.127+i*.006).rotation.x=d}
+  palmGrip(p,'shotgun',w,GM.park())}
  if(k=='smg'&&!evo(k)){wireStock(p,.03);slab(p,.052,.02,.018,GM.park(),0,.03,.176)}
  packGun(p,k+(evo(k)?'+':''));addHands(k);
  muzzle.position.set(0,k=='smg'&&evo(k)?.019:k=='pistol'?evo(k)?.029:.061:k=='sniper'&&!evo(k)?.046:.03,tip);gunG.add(muzzle)} // 개틀링은 맨 위 총열에서 나간다
@@ -1783,7 +1789,7 @@ function draw(t,dt){clockT=t;const w=cv.clientWidth,h=cv.clientHeight,pr=R.getPi
   if(S.phase=='fight'&&(held&&!(overheated&&gun()=='smg')||flash>-.25)){u.stop=null;r.z+=Math.min(.45,dt*gunSpinV)}
   else{const st=Math.PI/3,K=2.8;if(u.stop==null)u.stop=gunSpinV<.01&&Math.abs(r.z/st-Math.round(r.z/st))<1e-3?r.z:Math.ceil((r.z+Math.max(gunSpinV,3)/K)/st)*st;
    const left=u.stop-r.z;if(left<.004){r.z=u.stop;gunSpinV=0}else{r.z+=left*Math.min(1,dt*K);gunSpinV=(u.stop-r.z)*K}}}if(flash>-.25)beltMove(dt*gunSpinV*.7);
- gunG.visible=run;gunG.position.set(.2+kick*.012,-.2-bump*.012+kick*.035,-.5+kick*.13);gunG.rotation.x=kick*.38;if(gun()!='pistol'){gunG.position.x+=.03;gunG.position.y+=.03;gunG.position.z-=.24;gunG.rotation.y=.05}else{gunG.rotation.y=0;gunG.position.x-=.04;gunG.position.y+=.06;gunG.position.z-=.08}if(heavy(gun()))heavyCarry(t,dt);gunAnim();drawAnim(dt);if(run)gunFeel(t,dt);solveHands(dt);muzzle.visible=flash>0;
+ gunG.visible=run;gunG.position.set(.2+kick*.012,-.2-bump*.012+kick*.035,-.5+kick*.13);gunG.rotation.x=kick*.38;if(gun()!='pistol'){gunG.position.x+=.03;gunG.position.y+=.03;gunG.position.z-=evo(gun())?.24:gun()=='sniper'?.06:.12;gunG.rotation.y=.05}else{gunG.rotation.y=0;gunG.position.x-=.04;gunG.position.y+=.06;gunG.position.z-=.08}if(heavy(gun()))heavyCarry(t,dt);gunAnim();drawAnim(dt);if(run)gunFeel(t,dt);solveHands(dt);muzzle.visible=flash>0;
  const a=snow.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt,z=a.getZ(i)+dt*(run&&!(S.brk&&S.brk.on)?7:.2);if(y<-1)y+=6;if(z>90)z-=105;a.setY(i,y);a.setZ(i,z)}a.needsUpdate=true;
  for(const[z,m]of zm)if(!Z.includes(z)){zm.delete(z);if(S.phase=='crash')scene.remove(m);else{dying.push({m,t:0,in:!!z.in,kind:z.kind,x:m.position.x,y:m.position.y,ry:m.rotation.x,v:Math.random()<.6?0:1});if(S.phase=='fight')deathCry()}}
  for(const d of[...dying]){d.t+=dt;const big=d.kind=='boss',wolf=d.kind=='runner',D=big?1.7:.95,k=Math.min(1,d.t/D),m=d.m,u=m.userData,end=d.in?2.6:big?2.8:1.7,out=d.x>0?1:-1;u.die=Math.max(1e-3,k);u.dv=d.v;for(const c of m.children)if(c.material==shadeM)c.visible=false;

@@ -592,7 +592,7 @@ function arrive(){S.km++;if(S.endless&&S.km>best()){S.newBest=true;try{localStor
  const last=!S.endless&&S.km>=GOAL;
  desert();
  for(const f of S.folk){const k=f.job;if(k=='fix')S.hp=Math.min(100,S.hp+Math.round(8*power(f,k)));if(k=='ammo')S.ammo+=Math.round(8*power(f,k));if(k=='heal')S.me=Math.min(100,me()+Math.round(20*power(f,k)));if(k=='farm')S.food+=Math.round(3*power(f,k));if(k=='trade')S.scrap+=Math.round(8*power(f,k));f.talked=f.fed=f.rested=false;f.line='';trust(f,-1)}checkTrust();S.food+=lvs('green')*4;S.ammo+=lvs('forge')*40;S.hp=Math.min(100,S.hp+lvs('shop')*10+lvs('med')*5);S.scrap+=18;S.fuel+=10;S.brk=null;S.tab='';S.healed=false;S.folk.forEach(f=>{f.wound=0;if(f.sick)f.sick--});S.me=Math.min(100,me()+30+lvs('med')*15);S.food+=cards('feast')*4;S.scrap+=cards('junk')*8;rollSpecial();room=0;S.day=dayLen();S.station=last||Math.random()<.6;S.shared=false;S.sub='';
- yaw=0;pitch=0;focus=-1;S.msg=(S.starve?'🥫 식량이 떨어져 모두 굶었다.<br>':'')+(S.msg?'💔 '+S.msg+'<br>':'')+`🌅 날이 밝았다. 고철 +18, 연료 +10<br>`+(S.station?`${S.km}일째 아침, <b>역</b>이 보인다.`:'역은 보이지 않는다. 눈밭에 열차를 세웠다.')+` 오늘 낮은 ${dayLen()}초다.`;if(!last)autoFix();
+ yaw=0;pitch=0;focus=-1;S.msg=(S.starve?'🥫 식량이 떨어져 모두 굶었다.<br>':'')+(S.msg?'💔 '+S.msg+'<br>':'')+`🌅 날이 밝았다. 고철 +18, 연료 +10<br>`+(S.station?`${S.km}일째 아침, <b>역</b>이 보인다.`:'역은 보이지 않는다. 눈밭에 열차를 세웠다.');if(!last)autoFix();
  if(last){if(!R||still())return end(WIN);arrT=0;sfx(1700,.6,.25);return go('arrive')}
  if(S.station&&R&&!still()){S.phase='dawn';writeSave();arrT=0;sfx(1700,.6,.25);return go('arrive')}
  go(S.station?'dawn':'rest')}

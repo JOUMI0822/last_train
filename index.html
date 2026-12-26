@@ -236,14 +236,11 @@ function restart(){home=null;S=fresh();S.folk=[{...newFolk(1),mood:40}];Z=[];roo
 function end(t){S.msg=t;Z=[];dropSave();if(!S.endless)try{if(S.km>(+localStorage.getItem(bestKey())||0)){S.newBest=true;localStorage.setItem(bestKey(),S.km)}}catch(e){}if(t.startsWith('🌅')||!R)return go('end');crashT=0;crashStep=0;crashLit=true;crashDark=0;go('crash')}
 const CHECK={
  cert:['📜 증명서 요구'],
- back:['🔄 뒤돌게 하기'],
  skill:['🧰 특기가 뭐지?'],
  ask:['💬 어디서 왔나']};
 /* 출신: 말하는 출신(v.home)이 증명서의 출신과 같아야 진짜다 */
 const HOMES=[['눈꽃역','역 앞 시계탑까지 얼어붙었어요.'],['등대마을','바다가 꽁꽁 얼어서 걸어서 건넜어요.'],['강철시','공장 굴뚝 불이 며칠 전에 꺼졌죠.'],['솔숲마을','땔감이 다 떨어져서 떠날 수밖에 없었어요.'],['탄광촌','갱도 안에 숨어서 버텼어요.'],['남문시장','시장 천막이 눈에 다 무너졌어요.']];
 const askSay=v=>{const[h,l]=HOMES[v.home];return v.r.ask==3?`"${h}… ${h}… 문. 열어. 주세요."`:v.r.ask==2?`"${h}… 이었나? 글쎄요, 너무 추워서 기억이 흐려요."`:`"${h}에서 왔어요. ${l}"`};
-/* 뒤돌게 한 뒤 증명서를 요구하면 앞으로 돌아서 건넨 다음 다시 뒤돈다. 다른 질문을 하면 앞을 본다 */
-const facingBack=v=>v.seen.filter(k=>k!='cert').pop()=='back';
 const JOB_NAME=['정비사','간호사','농부','군인','학생','상인'];
 /* 증명서: 진짜는 ❄️ 도장, 남부선 관리국, 발급 30일 이내, 직업과 출신 일치. 위조는 그중 하나가 틀린다 */
 function makeCert(p,kind,home){if(kind=='lost')return{lost:true};const c={p,seal:'❄️',office:'남부선 관리국',days:1+rnd(30),job:p,home,fake:kind=='fake',coat:PEOPLE[p][2],hair:PEOPLE[p][3]};
@@ -262,11 +259,11 @@ const certC=new Map();function certCanvas(c){const key=JSON.stringify(c);if(cert
  x.strokeStyle='#3d566a';x.lineWidth=4;x.strokeRect(30,30,W-60,H-60);x.lineWidth=1.4;x.strokeRect(42,42,W-84,H-84);for(const[a,b]of[[30,30],[W-30,30],[30,H-30],[W-30,H-30]])for(let k=0;k<4;k++){x.beginPath();x.arc(a,b,9+k*6,0,7);x.stroke()}
  const flake=(X,Y,R,n,col,lw)=>{x.save();x.translate(X,Y);x.strokeStyle=col;x.lineWidth=lw;x.lineCap='round';for(let i=0;i<n;i++){x.rotate(Math.PI*2/n);x.beginPath();x.moveTo(0,0);x.lineTo(0,-R);if(n==6)for(const q of[.45,.72]){x.moveTo(0,-R*q);x.lineTo(R*.2,-R*(q+.2));x.moveTo(0,-R*q);x.lineTo(-R*.2,-R*(q+.2))}x.stroke()}x.restore()};
  x.textAlign='center';x.fillStyle='#22303a';x.font=`700 54px ${F}`;x.fillText('통 행 증 명 서',W/2,112);x.font=`15px ${F}`;x.fillStyle='#4a5a64';x.fillText('본 증명서를 지닌 자의 승차를 허가함 · 타인에게 양도 금지',W/2,142);x.fillStyle='#8a2a24';x.font='600 22px "Courier New",monospace';x.textAlign='right';x.fillText('No.'+String(100000+Math.floor(r()*899999)),W-66,86);
- /* 사진 두 장 */
- const shot=(X,Y,back)=>{const w=208,h=260;x.save();x.translate(X+w/2,Y+h/2);x.rotate((r()-.5)*.045);x.shadowColor='rgba(40,28,10,.5)';x.shadowBlur=9;x.shadowOffsetY=3;x.fillStyle='#efe9d8';x.fillRect(-w/2-7,-h/2-7,w+14,h+14);x.shadowColor='transparent';const i=c.look&&R&&dataReady?lookPhoto(c.p,c.look,back):phPic(who+(back?'b':'f'));if(i.getContext||i.complete&&i.naturalWidth)x.drawImage(i,-w/2,-h/2,w,h);else{x.fillStyle='#8f8a80';x.fillRect(-w/2,-h/2,w,h)}
+ /* 사진 */
+ const shot=(X,Y)=>{const w=284,h=355;x.save();x.translate(X+w/2,Y+h/2);x.rotate((r()-.5)*.045);x.shadowColor='rgba(40,28,10,.5)';x.shadowBlur=9;x.shadowOffsetY=3;x.fillStyle='#efe9d8';x.fillRect(-w/2-7,-h/2-7,w+14,h+14);x.shadowColor='transparent';const i=c.look&&R&&dataReady?lookPhoto(c.p,c.look):phPic(who+'f');if(i.getContext||i.complete&&i.naturalWidth)x.drawImage(i,-w/2,-h/2,w,h);else{x.fillStyle='#8f8a80';x.fillRect(-w/2,-h/2,w,h)}
   x.fillStyle='rgba(178,150,96,.17)';x.fillRect(-w/2,-h/2,w,h);x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=1;for(let k=0;k<5;k++){const a=(r()-.5)*w,b=(r()-.5)*h;x.beginPath();x.moveTo(a,b);x.lineTo(a+(r()-.5)*70,b+(r()-.5)*70);x.stroke()}x.restore();
-  x.fillStyle='#4a5a64';x.font=`17px ${F}`;x.textAlign='center';x.fillText(back?'뒷모습':'앞모습',X+w/2,Y+h+34);x.strokeStyle='#7d8288';x.lineWidth=3.4;x.beginPath();x.moveTo(X+w/2-26,Y-10);x.lineTo(X+w/2-26,Y+26);x.arc(X+w/2-19,Y+26,7,Math.PI,0,true);x.lineTo(X+w/2-12,Y-14);x.stroke()};
- shot(72,186,false);shot(312,186,true);
+  x.fillStyle='#4a5a64';x.font=`17px ${F}`;x.textAlign='center';x.strokeStyle='#7d8288';x.lineWidth=3.4;x.beginPath();x.moveTo(X+w/2-26,Y-10);x.lineTo(X+w/2-26,Y+26);x.arc(X+w/2-19,Y+26,7,Math.PI,0,true);x.lineTo(X+w/2-12,Y-14);x.stroke()};
+ shot(158,180);
  /* 칸과 손글씨 */
  const rows=[['직  업',JOB_NAME[c.job]],['출  신',HOMES[c.home][0]],['발 급 처',c.office],['발 급 일',c.days+'일 전']];rows.forEach(([a,b],i)=>{const y=226+i*68;x.textAlign='left';x.fillStyle='#4a5a64';x.font=`19px ${F}`;x.fillText(a,566,y);x.strokeStyle='rgba(60,80,95,.65)';x.lineWidth=1.3;x.beginPath();x.moveTo(566,y+15);x.lineTo(W-70,y+15);x.stroke();x.save();x.translate(672,y+4);x.rotate((r()-.5)*.02);x.fillStyle='#1c2748';x.font=`700 35px ${HAND}`;x.fillText(b,0,0);x.restore()});
  x.fillStyle='#4a5a64';x.font=`17px ${F}`;x.textAlign='left';x.fillText('담당자 서명',72,H-128);x.strokeStyle='#1c2748';x.lineWidth=2.6;x.beginPath();x.moveTo(178,H-124);for(let i=1;i<9;i++)x.quadraticCurveTo(178+i*21-14,H-124+(r()-.5)*66,178+i*21,H-126+(r()-.5)*22);x.stroke();
@@ -284,24 +281,24 @@ const certTX=new Map();function certTex(c){const k=JSON.stringify(c);if(!certTX.
 const certHTML=c=>c.lost?'<p style="margin:4px 0">📜 "증명서요? …눈보라 속에서 잃어버렸어요."</p>':`<img src="${certCanvas(c).toDataURL()}" alt="통행 증명서" onclick="bigCert(this)" style="display:block;width:100%;max-width:440px;margin:8px auto;cursor:zoom-in;filter:drop-shadow(0 5px 12px #000a)"><p style="font-size:13px;opacity:.75;margin:0">누르면 크게 보인다. 진짜 기준: 파란 눈꽃 도장 · 남부선 관리국 · 30일 이내 · 말한 직업, 출신과 일치 · 사진 속 얼굴과 옷이 본인과 같음</p>`;
 function bigCert(i){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;background:#000d;overflow:auto;display:flex;cursor:zoom-out';const m=new Image();m.src=i.src;m.alt=i.alt;m.style.cssText='margin:auto;width:min(1000px,max(100%,620px));flex:none';d.append(m);d.onclick=()=>d.remove();document.body.append(d);d.scrollLeft=(d.scrollWidth-d.clientWidth)/2}
 /* 문 앞에서 화면을 누르면 그 자리를 당겨 본다. 당긴 채로 끌면 둘러본다 */
-const LENS_MAX=12,TAN35=Math.tan(35*Math.PI/180),lens={on:false,k:0,z:2.6,zs:2.6,yaw:0,pit:0,v:null,pts:new Map(),two:null,multi:false};
+const LENS_MAX=12,LENS_MIN=1.6,TAN35=Math.tan(35*Math.PI/180),lens={on:false,k:0,z:2.6,zs:2.6,yaw:0,ys:0,pit:0,ps:0,turn:0,ts:0,v:null,box:null};
 /* 화면의 한 점이 가운데에서 얼마나 떨어진 각도인지. z 는 확대 배율 */
 function lensAng(X,Y,z){const r=cv.getBoundingClientRect();return[-Math.atan(((X-r.left)/r.width*2-1)*TAN35/z*cam.aspect),Math.atan((1-(Y-r.top)/r.height*2)*TAN35/z)]}
-function lensTap(e){if(act||aim)return;if(lens.on){lens.on=false;return}const[a,b]=lensAng(e.clientX,e.clientY,1);lens.on=true;lens.z=lens.zs=2.6;lens.yaw=a;lens.pit=b;lensClamp()}
-function lensClamp(){lens.z=Math.max(1,Math.min(LENS_MAX,lens.z));lens.yaw=Math.max(-.42,Math.min(.42,lens.yaw));lens.pit=Math.max(-.6,Math.min(.22,lens.pit))}
-/* 지금 보이는 배율에서 바로 이어서 확대한다 */
-function lensGrab(){if(lens.on&&lens.k>.98)return;const k=lens.on||lens.k>.02?lens.k:0;lens.z=lens.zs=Math.pow(lens.zs,k);lens.yaw*=k;lens.pit*=k;lens.k=1;lens.on=true}
-/* 손가락 사이에 있던 곳이 손가락을 따라오도록 확대하고 움직인다 */
-function lensZoom(z,X0,Y0,X,Y){const[a,b]=lensAng(X0,Y0,lens.z);lens.z=Math.max(1,Math.min(LENS_MAX,z));const[c,d]=lensAng(X,Y,lens.z);lens.yaw+=a-c;lens.pit+=b-d;lensClamp();lens.zs=lens.z}
-const lensPair=()=>{const[p,q]=[...lens.pts.values()];return{x:(p.x+q.x)/2,y:(p.y+q.y)/2,d:Math.max(12,Math.hypot(p.x-q.x,p.y-q.y))}};
-/* 두 손가락 조작 중이면 true */
-function lensDown(e){if(e.isPrimary)lens.pts.clear();lens.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(lens.pts.size==1)lens.multi=false;if(S.phase!='meet'||act||aim||lens.pts.size!=2)return;lensGrab();lens.multi=true;lens.two=lensPair()}
-function lensMove(e){const p=lens.pts.get(e.pointerId);if(p){p.x=e.clientX;p.y=e.clientY}if(S.phase!='meet'||act||aim||!lens.multi)return false;if(lens.pts.size==2&&lens.two){const n=lensPair(),o=lens.two;lensZoom(lens.z*n.d/o.d,o.x,o.y,n.x,n.y);lens.two=n;return true}return lens.pts.size>1}
-function lensUp(e){lens.pts.delete(e.pointerId);lens.two=lens.pts.size==2?lensPair():null;const p=[...lens.pts.values()][0];if(lens.multi&&p&&S.phase=='meet')down={x:p.x,y:p.y,px:p.x,py:p.y,drag:true};if(!lens.pts.size&&lens.multi){lens.multi=false;down=null;if(lens.z<1.15)lens.on=false;return true}return lens.multi}
-function lensFx(dt){if(S.phase!='meet'||act||aim)lens.on=false;if(S.v!==lens.v){lens.v=S.v;lens.on=false}lens.k=damp(lens.k,lens.on?1:0,7,dt);if(S.phase!='meet'){lens.k=0;return}cv.style.cursor=lens.on?'zoom-out':'zoom-in';if(lens.k<.002)return;cam.rotation.y+=lens.yaw*lens.k;cam.rotation.x+=lens.pit*lens.k;lens.zs=damp(lens.zs,lens.z,16,dt);cam.fov=Math.atan(TAN35/Math.pow(lens.zs,lens.k))*360/Math.PI;cam.updateProjectionMatrix()}
+function lensClamp(){lens.z=Math.max(LENS_MIN,Math.min(LENS_MAX,lens.z));lens.yaw=Math.max(-.42,Math.min(.42,lens.yaw));lens.pit=Math.max(-.6,Math.min(.22,lens.pit))}
+function lensOpen(a=0,b=-.05){lens.on=true;lens.z=lens.zs=2.6;lens.yaw=lens.ys=a;lens.pit=lens.ps=b;lens.turn=0;lensClamp()}
+/* 멀리서 누르면 그 자리를 당겨 보고, 당겨 보는 중에 누르면 누른 자리가 가운데로 온다 */
+function lensTap(e){if(act||aim)return;const[a,b]=lensAng(e.clientX,e.clientY,lens.on?lens.z:1);if(!lens.on)return lensOpen(a,b);lens.yaw+=a;lens.pit+=b;lensClamp()}
+/* 옆으로 밀면 사람이 돌고, 위아래로 밀면 보는 높이가 바뀐다. 크게 볼수록 천천히 돈다 */
+function lensDrag(X0,Y0,X,Y){const r=cv.getBoundingClientRect();lens.turn+=(X-X0)/r.width*4.2/Math.sqrt(lens.z/2.6);lens.pit+=lensAng(X0,Y,lens.z)[1]*-1+lensAng(X0,Y0,lens.z)[1];lensClamp();lens.ps=lens.pit}
+/* 확대, 축소 버튼 */
+function lensBox(){if(!lens.box){const d=lens.box=document.createElement('div');d.style.cssText='position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:5;display:none;flex-direction:column;gap:10px';for(const[t,n,q]of[['＋','확대',1.5],['－','축소',1/1.5]]){const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-label',n);b.style.cssText='width:46px;height:46px;margin:0;padding:0;font-size:24px;line-height:1;border-radius:50%;background:rgba(21,35,58,.86)';b.onclick=()=>{lens.z*=q;lensClamp()};d.append(b)}$('wrap').append(d)}
+ const v=lens.on?'flex':'none';if(lens.box.style.display!=v)lens.box.style.display=v}
+let lensWas=false;function lensFx(dt){if(S.phase!='meet'||act||aim)lens.on=false;
+ if(S.v&&S.v.seen.includes('cert')&&giving(S.v)&&subT<3)lens.turn=0;if(!lens.on)lens.turn=0;lens.ts=S.phase=='meet'?damp(lens.ts,lens.turn,lens.on?18:7,dt):0;lensBox();if(lens.on!=lensWas){lensWas=lens.on;if(S.phase=='meet'&&!act&&!aim)render()}
+ if(S.v!==lens.v){lens.v=S.v;lens.on=false}lens.k=damp(lens.k,lens.on?1:0,7,dt);if(S.phase!='meet'){lens.k=0;return}cv.style.cursor=lens.on?'grab':'zoom-in';if(lens.k<.002)return;lens.zs=damp(lens.zs,lens.z,10,dt);lens.ys=damp(lens.ys,lens.yaw,10,dt);lens.ps=damp(lens.ps,lens.pit,10,dt);cam.rotation.y+=lens.ys*lens.k;cam.rotation.x+=lens.ps*lens.k;cam.fov=Math.atan(TAN35/Math.pow(lens.zs,lens.k))*360/Math.PI;cam.updateProjectionMatrix()}
 /* 상처와 찢어진 옷: 무엇인지 글로 알려 주지 않는다. 자리도 사람마다 다르다 */
 /* [뼈, 앞(1)/뒤(-1), 가로, 세로, 크기]: 세로는 목이나 엉덩이 기준 */
-const MARK_AT=[['chest',-1,0,-.09,.27],['chest',-1,-.1,-.16,.27],['chest',-1,.1,-.16,.27],['hips',-1,.03,.12,.27],['chest',1,.115,-.13,.22],['chest',1,-.115,-.15,.22],['hips',1,.09,.13,.24],['hips',1,-.08,.17,.24],['faL',1,0,0,.19],['uaR',1,0,0,.2],['hips',1,-.1,-.12,.24],['hips',-1,.1,-.12,.24]],markBack=v=>(MARK_AT[v.mark||0]||MARK_AT[0])[1]<0;
+const MARK_AT=[['chest',-1,0,-.09,.27],['chest',-1,-.1,-.16,.27],['chest',-1,.1,-.16,.27],['hips',-1,.03,.12,.27],['chest',1,.115,-.13,.22],['chest',1,-.115,-.15,.22],['hips',1,.09,.13,.24],['hips',1,-.08,.17,.24],['faL',1,0,0,.19],['uaR',1,0,0,.2],['hips',1,-.1,-.12,.24],['hips',-1,.1,-.12,.24]];
 /* 자국은 점 하나하나 계산해서 그린다: 외투에 스며 말라붙은 피, 물려 뜯긴 구멍, 그냥 찢긴 옷 */
 const nz=(()=>{const P=new Float32Array(65536);let q=4242;for(let i=0;i<65536;i++)P[i]=(q=q*16807%2147483647)/2147483647;const at=(x,y)=>P[((y&255)<<8)|(x&255)],n=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return(at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b};return(x,y,o=4)=>{let s=0,k=.5;for(;o--;){s+=n(x,y)*k;x=x*2.03+17;y=y*2.03+31;k*=.5}return s}})();
 /* h: 깊이(0 겉면, 1 구멍 속), 색과 투명도를 돌려주는 함수로 칠하고, 깊이 차이로 그림자를 넣는다 */
@@ -462,8 +459,9 @@ function render(){queueMicrotask(healUI);const P=S.phase;
  if(P=='special')specialUI();
  if(P=='meet'&&act)show(`<p>${S.v.timeout?'⌛ 시간 초과! 방문자가 돌아선다…':ACT_TEXT[act.type]}</p>`,[]);
  else if(P=='meet'){const v=S.v,w=PEOPLE[v.p],n=v.seen.length;
-  show(`<p>${S.msg}</p><p><b>똑, 똑.</b> "${w[0]}입니다. 제발 열어주세요."<br>단서는 <b>${Math.max(0,tries()-n)}번</b> 더 확인할 수 있다.</p>`+v.seen.map(k=>k=='cert'?giving(v)?'<p style="margin:4px 0">📜 증명서를 건네받는 중…</p>':certHTML(v.cert):k=='skill'?`<p style="margin:4px 0">🧰 특기가 뭐지?: ${v.r.skill==3?'"특기… 특기… 특… 문. 열어. 주세요." (실력 ?)':v.r.skill==2?`"어… 그게… 이것저것 다 해요. 뭐든요." (실력 ${stars(v.g||3)})`:`"${TRAIT[v.p].split('.')[0]}." ${SKILL_SAY[(v.g||3)-1]} (실력 ${stars(v.g||3)})`}</p>`:k=='back'?'<p style="margin:4px 0">🔄 뒤돌게 하기: 뒤돌아섰다. 등과 목덜미를 직접 살펴보자. <span style="opacity:.7">(화면을 누르면 확대, 두 손가락을 벌리면 더 크게, 끌면 둘러보기)</span></p>':`<p style="margin:4px 0">${CHECK[k][0]}: ${askSay(v)}</p>`).join(''),[
-  ...Object.keys(CHECK).map(k=>[CHECK[k][0],()=>{v.seen.push(k);yaw=0;pitch=0;if(k=='back'){lens.on=true;lens.z=lens.zs=2.6;lens.yaw=0;lens.pit=-.1}else lens.on=false;render()},n>=tries()||v.seen.includes(k)]),
+  show(`<p>${S.msg}</p><p><b>똑, 똑.</b> "${w[0]}입니다. 제발 열어주세요."${tries()<Object.keys(CHECK).length?`<br>단서는 <b>${Math.max(0,tries()-n)}번</b> 더 확인할 수 있다.`:''}${lens.on?'<br><span style="opacity:.7;font-size:13px">↔️ 옆으로 밀면 돌려볼 수 있다.</span>':''}</p>`+v.seen.filter(k=>CHECK[k]).map(k=>k=='cert'?giving(v)?'<p style="margin:4px 0">📜 증명서를 건네받는 중…</p>':certHTML(v.cert):k=='skill'?`<p style="margin:4px 0">🧰 특기가 뭐지?: ${v.r.skill==3?'"특기… 특기… 특… 문. 열어. 주세요." (실력 ?)':v.r.skill==2?`"어… 그게… 이것저것 다 해요. 뭐든요." (실력 ${stars(v.g||3)})`:`"${TRAIT[v.p].split('.')[0]}." ${SKILL_SAY[(v.g||3)-1]} (실력 ${stars(v.g||3)})`}</p>`:`<p style="margin:4px 0">${CHECK[k][0]}: ${askSay(v)}</p>`).join(''),[
+  lens.on?['↩️ 그만 살펴보기',()=>{lens.on=false}]:['🔍 살펴보기',()=>lensOpen()],
+  ...Object.keys(CHECK).map(k=>[CHECK[k][0],()=>{v.seen.push(k);yaw=0;pitch=0;if(k=='cert')lens.on=false;render()},n>=tries()||v.seen.includes(k)]),
   [S.crew>=cap()?'🚪 자리 없음':'🔓 문을 연다',()=>startAct('open'),S.crew>=cap()],['🔒 돌려보낸다',()=>startAct('reject')],
   ['🔫 쏜다',()=>startAct('shoot'),false,()=>{aim=true;sfx(900,.12,.6)}]])}
  if(P=='station'&&S.tab=='gun')show(`<p><b>🔫 무기고</b> · 보유 고철 🔩${S.scrap}<br>${S.msg}</p>`,[
@@ -549,16 +547,15 @@ function motionFx(t,dt){if(S.phase!='motion'||!motion){if(mG){scene.remove(mG);m
  const dur=ex?6:5.5,dark=Math.max(0,(T-(ex?4.6:2.2))/(ex?1.2:2.4));eye.style.opacity=Math.min(1,dark);
  if(T>=dur)endMotion()}
 /* 문 앞 연출: 조준·발사, 들어오기, 돌아서기 */
-let aimK=0,turnK=0;
+let aimK=0;
 /* ---------- 증명서 제출 ----------
    방문자가 문 앞까지 다가오면 나는 고개를 숙여 문 아래 투입구를 본다. 덮개가 열리고 손이 증명서를 밀어 넣는다.
-   나는 구멍에서 받아 창턱에 세워 두고, 방문자는 물러난다. 뒤돌아 있었으면 앞으로 돌아서서 건네고, 다 건네면 다시 뒤돈다 */
+   나는 구멍에서 받아 창턱에 세워 두고, 방문자는 물러난다. */
 let paper=null,giveArm=null,subV=null,subT=0;const SUB_END=3.5;
-const facesDoor=v=>v.seen.includes('cert')&&giving(v)&&(subV!==v||subT<2.9);
 const giving=v=>!!R&&dataReady&&!still()&&!v.cert.lost&&!v.gvn;
 function submitFx(dt){const v=S.phase=='meet'&&S.v,on=v&&v.seen.includes('cert')&&!v.cert.lost;
  if(!on||act){if(paper)paper.visible=false;if(giveArm)giveArm.visible=false;if(!on)subV=null;return}
- if(subV!==v){subV=v;subT=giving(v)?(turnK>.1?-.75:0):99;if(subT>9)v.gvn=1}
+ if(subV!==v){subV=v;subT=giving(v)?0:99;if(subT>9)v.gvn=1}
  const T0=subT;subT+=dt;const T=subT;if(!paper){paper=new THREE.Mesh(new THREE.PlaneGeometry(.245,.178),lamb({color:0xc4c0b8,side:THREE.DoubleSide,roughness:.9}));paper.rotation.order='YXZ';paper.castShadow=true;scene.add(paper)}
  const tx=certTex(v.cert);if(paper.material.map!==tx){paper.material.map=tx;paper.material.needsUpdate=true}
  const cue=a=>T0<a&&T>=a;if(cue(.85)){sfx(520,.12,.5);sfx(1900,.1,.25)}if(cue(1.45)||cue(2.4))sfx(2600,.16,.3);if(cue(2.95))sfx(420,.12,.5);if(cue(3.35))sfx(300,.08,.3);
@@ -578,11 +575,11 @@ function submitFx(dt){const v=S.phase=='meet'&&S.v,on=v&&v.seen.includes('cert')
  if(T>1.7&&T<4.1&&hand){const come=sst(1.75,2.3,T),out=1-come+sst(3.45,4,T),grab=sst(2.15,2.4,T)*(1-sst(3.3,3.5,T)),up=HV([0,mixv(.03,.38,get),-.92]);hand.visible=true;
   const w=P.clone().add(HV([mixv(-.06,.04,get),mixv(-.05,-.07,get),.25])).lerp(HV([1.4,.62,.5]),out);solveArm(hand.children[0],{w,f:up,n:HV([mixv(-.25,-1,get),mixv(1,.12,get),.02]),c:[.25+.3*grab,.05+.3*grab,.05+.34*grab,.08+.36*grab,.1+.4*grab]},HV([1.1,.98,.5]),HV([-.1,-1,.5]))}
  if(T0<SUB_END&&T>=SUB_END&&!v.gvn){v.gvn=1;render()}}
-function meetFx(t,dt){if(S.phase!='meet'){act=null;aim=false;aimK=0;gunG.rotation.y=0;turnK=0;return}
+function meetFx(t,dt){if(S.phase!='meet'){act=null;aim=false;aimK=0;gunG.rotation.y=0;return}
  aimK+=((aim?1:0)-aimK)*Math.min(1,dt*6);if(shutter)shutter.position.z=aimK*.38;
  const vp=visG.children[0];if(aimK>.02){cam.position.x+=(1.2-cam.position.x)*aimK;cam.position.y=1.65-.35*aimK;cam.rotation.x+=(-.12-cam.rotation.x)*aimK;
   if(gun()+evo(gun())!==shownGun){shownGun=gun()+evo(gun());gunG.userData.spin=null;buildGun()}gunG.visible=true;gunG.position.set(.2*(1-aimK),-.15-.4*(1-aimK),-.55);gunG.rotation.x=-.12;muzzle.visible=false;solveHands(dt)}
- turnK+=((!act&&S.v&&facingBack(S.v)&&!facesDoor(S.v)?1:0)-turnK)*Math.min(1,dt*(act?14:5));if(vp)vp.rotation.y=-Math.PI/2+turnK*Math.PI; // 문 앞에서 행동하면 바로 앞으로 돌아선다
+ if(vp)vp.rotation.y=-Math.PI/2+(act?0:lens.ts); // 살펴보는 동안은 손가락을 따라 돈다
  if(!act||!vp)return;const A=act,T=(A.t+=dt),inf=S.v.inf;
  if(A.type=='shoot'){if(!A.done&&T>.12){A.done=true;sfx(1800,.5,1);sfx(90,.8,1);tracer(new THREE.Vector3(4.4,1.1,0));
     bleed(4.35,1.15,0,26,2.2,[.8,0]);flashAt(muzzle.getWorldPosition(new THREE.Vector3()),.5);smoke(muzzle.getWorldPosition(new THREE.Vector3()),4)}
@@ -676,7 +673,7 @@ let clockT=0;const sat=x=>Math.min(1,Math.max(0,x)),sst=(a,b,x)=>{x=sat((x-a)/(b
 function gait(g){const u=g.userData,w=u.gait||(u.gait={t:clockT,x:g.position.x,z:g.position.z,ry:g.rotation.y,ph:Math.random(),v:0,s:0,turn:0,k:0,dt:0}),dt=Math.min(.1,(clockT-w.t)/1000);w.dt=0;if(dt<=0){w.t=clockT;return w}
  let dx=g.position.x-w.x,dz=g.position.z-w.z,da=g.rotation.y-w.ry;da=Math.atan2(Math.sin(da),Math.cos(da));w.t=clockT;w.x=g.position.x;w.z=g.position.z;w.ry=g.rotation.y;w.dt=dt;
  let d=Math.hypot(dx,dz);if(d>1.2){d=dx=dz=0}const sc=g.scale.y||1,fw=dx*Math.sin(w.ry)+dz*Math.cos(w.ry);w.v=damp(w.v,d/dt/sc,10,dt);if(u.zs&&u.zs.run)w.v=4.1;w.turn=damp(w.turn,Math.max(-9,Math.min(9,da/dt)),9,dt);
- const v=w.v+Math.min(1.1,Math.abs(w.turn)*.3);w.k=damp(w.k,sat((v-.06)/.55),9,dt);w.ph=((w.ph+(fw<-1e-4?-1:1)*Math.max(v,w.k*.5)/(1.02+.42*v)*dt)%1+1)%1;w.s=v;return w}
+ const v=w.v+Math.min(1.1,Math.abs(w.turn)*.3);w.k=damp(w.k,sat((v-.06)/.55)*mixv(.4,1,sat(w.v/.4)),9,dt);w.ph=((w.ph+(fw<-1e-4?-1:1)*Math.max(v,w.k*.5)/(1.02+.42*v)*dt)%1+1)%1;w.s=v;return w}
 /* k: 걷는 정도, r: 뛰는 정도, limp: 저는 다리(R/L), bend: 무릎을 굽힌 정도 */
 function stride(b,w,o={}){const at=n=>b[n].userData.at,ph=w.ph,k=w.k,r=sat((w.s-1.9)/1.6),amp=Math.min(1,.5+.4*(w.s||0)),B=o.bend||0;let top=-9;const sway=(o.sway||0)*(1-k)-.022*Math.sin(ph*Math.PI*2)*k;
  for(const S of['R','L']){const u=(ph+(S=='R'?0:.5))%1,lame=o.limp==S?1:0,c=Math.cos(u*Math.PI*2);
@@ -854,10 +851,10 @@ function hatOn(g,s,L){const h=headAt('p'+L.kit),cz=(h.ez+h.bk)/2+.004,rx=h.w+.01
 function dressLook(g,s,L,opt){const k='p'+L.kit,U=lookU(L);s.material=lookMat(k,opt,L,U,true);s.scale.set(L.w,L.h,(L.w+1)/2);s.userData.bone.head.scale.set(L.head[0]/L.w,L.head[1],L.head[2]*2/(L.w+1));
  if(L.hair>=0&&L.hair!=L.kit){const V={...U,uHair:{value:new THREE.Vector4(...L.hairC,1)},uBase:{value:new THREE.Vector3(...LOOK.base[L.hair])}},m=new THREE.Mesh(hairGeo(L.hair,L.kit),lookMat('p'+L.hair,undefined,L,V,false));m.receiveShadow=true;g.add(m);stick(s,'head',m)}
  if(L.hat||L.glass)hatOn(g,s,L)}
-/* 증명서 사진: 그 사람을 실제로 세워 놓고 앞뒤로 찍는다 */
-const shotC=new Map();let shotS;function lookPhoto(p,sd,back){const key=p+'_'+sd+(back?'b':'f');if(shotC.has(key))return shotC.get(key);if(shotC.size>40)shotC.clear();const w=288,h=360,c=document.createElement('canvas');c.width=w;c.height=h;
+/* 증명서 사진: 그 사람을 실제로 세워 놓고 찍는다 */
+const shotC=new Map();let shotS;function lookPhoto(p,sd){const key=p+'_'+sd;if(shotC.has(key))return shotC.get(key);if(shotC.size>40)shotC.clear();const w=384,h=480,c=document.createElement('canvas');c.width=w;c.height=h;
  if(!shotS){shotS=new THREE.Scene();shotS.background=new THREE.Color(0x8a8c88);shotS.environment=scene.environment;shotS.add(new THREE.HemisphereLight(0xf2f4f8,0x8a8078,.75));const d=new THREE.DirectionalLight(0xfff4e4,1.5);d.position.set(-1.6,2.6,4);shotS.add(d)}
- const g=person(PEOPLE[p],null,null,sd),cm=new THREE.PerspectiveCamera(17,w/h,.1,20),H=headAt('p'+lookFor(p,sd).kit).top;g.rotation.y=back?Math.PI:0;shotS.add(g);clockT=clockT||1;g.updateMatrixWorld(true);cm.position.set(0,H-.38,3.5);cm.lookAt(0,H-.38,0);
+ const g=person(PEOPLE[p],null,null,sd),cm=new THREE.PerspectiveCamera(17,w/h,.1,20),H=headAt('p'+lookFor(p,sd).kit).top;shotS.add(g);clockT=clockT||1;g.updateMatrixWorld(true);cm.position.set(0,H-.31,2.9);cm.lookAt(0,H-.31,0);
  const rt=new THREE.WebGLRenderTarget(w,h);rt.texture.encoding=THREE.sRGBEncoding;const o=R.getRenderTarget(),sh=R.shadowMap.enabled,b=new Uint8Array(w*h*4),au=R.info.autoReset;R.shadowMap.enabled=false;R.setRenderTarget(rt);R.clear();R.render(shotS,cm);R.readRenderTargetPixels(rt,0,0,w,h,b);R.setRenderTarget(o);R.shadowMap.enabled=sh;rt.dispose();shotS.remove(g);
  const x=c.getContext('2d'),I=x.createImageData(w,h);let q=77;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=((h-1-j)*w+i)*4,t=(j*w+i)*4,l=(b[a]*.3+b[a+1]*.59+b[a+2]*.11),v=1-.42*Math.max(0,Math.hypot(i/w*2-1,j/h*2-1)-.5)**1.5;q=q*16807%2147483647;const n=(q/2147483647-.5)*12;for(let e=0;e<3;e++)I.data[t+e]=((b[a+e]*.84+l*[1.03,.98,.88][e]*.16-127)*.95+134)*v+n;I.data[t+3]=255}x.putImageData(I,0,0);shotC.set(key,c);return c}
 /* 조종 인형: g 의 빈 부품이 움직이면 그 움직임을 뼈로 옮긴다 */
@@ -869,7 +866,7 @@ function person(w,v,kit,look=v&&v.look){const g=new THREE.Group(),who=PEOPLE.fin
  const s=makeBody(k,{eye:c('eye')==2?[.85,.12,.1,.62]:c('eye')==3?[.8,.86,.84,.86]:undefined}),b=s.userData.bone,pt=g.userData.pt=g.children.slice(0,7);g.add(s);g.userData.body=s;if(L)dressLook(g,s,L);
  shade(g,1.15,.95,0,.03,0);const open=c('ask')==3?.34:0;
  puppet(g,()=>livePerson(g,b,open));
- if(v&&MARKS[v.r.back]&&(!markBack(v)||v.seen.includes('back'))){const m=v.r.back,[bn,side,X,Y,z]=MARK_AT[v.mark||0]||MARK_AT[0],A=b[bn].userData.at,arm=/^[uf]a/.test(bn),E=arm?b[(bn[0]=='u'?'fa':'ha')+bn[2]].userData.at:null;
+ if(v&&MARKS[v.r.back]){const m=v.r.back,[bn,side,X,Y,z]=MARK_AT[v.mark||0]||MARK_AT[0],A=b[bn].userData.at,arm=/^[uf]a/.test(bn),E=arm?b[(bn[0]=='u'?'fa':'ha')+bn[2]].userData.at:null;
   decal(s,bn,'mark'+m,x=>x.drawImage(markArt(m),0,0),arm?(A[0]+E[0])/2:X,arm?A[1]+(E[1]-A[1])*.5:(bn=='chest'?b.neck.userData.at[1]:A[1])+Y,z,z,side)}
  return g}
 /* 손에 물건을 쥐인다: 팔 자세를 잡은 뒤, 손 자리에 만든 물건을 손뼈에 붙인다 */
@@ -1828,11 +1825,11 @@ function pop(txt,col){let box=$('pops');if(!box){box=document.createElement('div
  if(e){if(m){e.dataset.n=+e.dataset.n+ +m[2];e.textContent=m[1]+e.dataset.n+' '+m[3]}clearTimeout(e.t1);clearTimeout(e.t2)}
  else{e=document.createElement('div');e.textContent=txt;e.dataset.k=key;if(m)e.dataset.n=m[2];e.style.cssText='color:'+col+';font:bold 18px/1.3 sans-serif;text-shadow:0 0 6px #000,0 0 3px #000;padding:0';box.append(e);while(box.children.length>5)box.firstChild.remove()}
  e.style.transition='none';e.style.opacity='1';e.t1=setTimeout(()=>{e.style.transition='opacity .25s';e.style.opacity='0'},m?600:1300);e.t2=setTimeout(()=>e.remove(),m?860:1560)}
-cv.addEventListener('pointerdown',e=>{lensDown(e);held=true;down={x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
-cv.addEventListener('pointermove',e=>{if(lensMove(e)||!down)return;if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>10)down.drag=true;if(down.drag&&S.phase=='meet'&&lens.on)lensZoom(lens.z,down.px,down.py,e.clientX,e.clientY);if(down.drag&&S.phase!='meet'&&focus<0){if(S.phase=='fight')aimX=Math.max(-1,Math.min(1,aimX+(e.clientX-down.px)*.005));else yaw+=(e.clientX-down.px)*.007;pitch=Math.max(S.up&&S.phase=='fight'?-1.45:-.6,Math.min(.5,pitch+(e.clientY-down.py)*.004))}down.px=e.clientX;down.py=e.clientY});
-cv.addEventListener('pointercancel',e=>{lensUp(e);down=null;held=false});addEventListener('pointerup',()=>held=false);
-cv.addEventListener('wheel',e=>{if(S.phase!='meet'||act||aim)return;e.preventDefault();lensGrab();lensZoom(lens.z*Math.exp(-e.deltaY*.0016),e.clientX,e.clientY,e.clientX,e.clientY);if(lens.z<1.05&&e.deltaY>0)lens.on=false},{passive:false});
-cv.addEventListener('pointerup',e=>{if(lensUp(e))return;const d=down;down=null;if(d&&d.drag&&S.phase!='fight')nav();if(d&&!d.drag&&S.phase=='meet')return lensTap(e);if(d&&!d.drag){if(S.phase=='depart'||S.phase=='dawn'||S.phase=='rest')pick(e);else shoot(false)}});
+cv.addEventListener('pointerdown',e=>{held=true;down={x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,drag:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!down)return;if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>10)down.drag=true;if(down.drag&&S.phase=='meet'&&lens.on)lensDrag(down.px,down.py,e.clientX,e.clientY);if(down.drag&&S.phase!='meet'&&focus<0){if(S.phase=='fight')aimX=Math.max(-1,Math.min(1,aimX+(e.clientX-down.px)*.005));else yaw+=(e.clientX-down.px)*.007;pitch=Math.max(S.up&&S.phase=='fight'?-1.45:-.6,Math.min(.5,pitch+(e.clientY-down.py)*.004))}down.px=e.clientX;down.py=e.clientY});
+cv.addEventListener('pointercancel',()=>{down=null;held=false});addEventListener('pointerup',()=>held=false);
+cv.addEventListener('wheel',e=>{if(S.phase!='meet'||act||aim)return;e.preventDefault();if(!lens.on){if(e.deltaY<0)lensOpen();return}lens.z*=Math.exp(-e.deltaY*.0016);lensClamp()},{passive:false});
+cv.addEventListener('pointerup',e=>{const d=down;down=null;if(d&&d.drag&&S.phase!='fight')nav();if(d&&!d.drag&&S.phase=='meet')return lensTap(e);if(d&&!d.drag){if(S.phase=='depart'||S.phase=='dawn'||S.phase=='rest')pick(e);else shoot(false)}});
 function pick(e){if(!R)return;const r=cv.getBoundingClientRect(),ray=new THREE.Raycaster();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);
  for(const h of ray.intersectObjects(trainG.children,true)){let o=h.object;while(o&&o.userData.i==null)o=o.parent;if(o)return meetFolk(o.userData.i);return}}
 let spin=0,gunSpinV=0,heat=0,overheated=false,heatBar=null,reloadT=0,reloadK='',reloadD=1,cycT=9;

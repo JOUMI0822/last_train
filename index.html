@@ -1889,8 +1889,8 @@ function titleCard(mode){if(!titleEl){if(!mode)return;titleEl=document.createEle
 #title .head{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;transform:translate3d(0,-5%,0) scale(1);transform-origin:50% 0;transition:transform .9s cubic-bezier(.45,0,.2,1);will-change:transform;backface-visibility:hidden}
 #title.dock .head{transform:translate3d(0,-7%,0) scale(.52)}
 #title .hint{transition:visibility 0s}#title.dock .hint{visibility:hidden}
-#title .menu{position:absolute;left:12px;right:12px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0;transform:translateY(16px);text-shadow:none}
-#title.dock .menu{opacity:1;transform:none;transition:opacity .6s .6s,transform .6s .6s}
+#title .menu{position:absolute;left:12px;right:12px;bottom:14px;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0;visibility:hidden;transform:translateY(16px);text-shadow:none}
+#title.dock .menu{opacity:1;visibility:visible;transform:none;transition:opacity .6s .6s,transform .6s .6s,visibility 0s 1.2s}
 #title .menu button{pointer-events:auto;width:min(100%,300px);margin:0;background:rgba(21,35,58,.92)}
 </style><div class="head"><div style="font-size:clamp(64px,22vw,128px);font-weight:900;letter-spacing:10px;padding-left:10px;line-height:1.1"><span class="ch" style="animation-delay:.15s">막</span><span class="ch" style="animation-delay:.6s">차</span></div><div class="line"></div><div class="sub" style="font-size:clamp(17px,5.5vw,28px);font-weight:700;letter-spacing:4px;margin-top:8px;color:#cfe6ff">빙하기 좀비 생존</div><div class="hint" style="font-size:13px;margin-top:34px">화면을 터치하여 진행</div></div><div class="menu"></div>`;
   titleEl.addEventListener('pointerdown',e=>{e.stopPropagation();if(home&&home.mode=='wake'&&!home.titled){home.titled=1;sfx(600,.3,.4)}});$('wrap').append(titleEl)}

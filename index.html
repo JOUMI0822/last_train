@@ -486,7 +486,7 @@ function render(){queueMicrotask(healUI);const P=S.phase;
  if(P=='rest')campUI();
  if(P=='arrive')show(`<p>🚉 <b>${!S.km?'출발역':!S.endless&&S.km>=GOAL?'종착역':S.km+'일째 만난 역'}에 들어선다…</b></p>`,[['⏭️ 건너뛰기',skipAnim]]);
  if(P=='pullout')show('<p>🚂 <b>열차가 역을 떠난다…</b></p>',[['⏭️ 건너뛰기',skipAnim]]);
- if(P=='motion')show(`<p><b>${motion.type=='rest'?'😴 눈을 붙인다…':'🔦 탐사대가 눈밭으로 나간다…'}</b></p>`,[]);
+ if(P=='motion')show(`<p><b>${motion.type=='rest'?'😴 눈을 붙인다…':'🔦 탐사대가 한 명씩 눈밭으로 나간다…'}</b></p>`,[]);
  if(P=='wait'){if(!(waitT>0))waitT=4;show('<p>❄️ 누군가 다가온다…</p>',[])}
  if(P=='fight'){const pcHelp='<p style="font-size:13px;opacity:.85">🖱️ 클릭: 시점 고정·발사 (Esc 해제) · 우클릭/S: 뒤 보기<br>⌨️ A·D: 조준 · Space: 발사 · Q·E: 왼쪽/오른쪽 칸 · F: 위·아래층 · R: 창문 수리 · 1~4: 총 변경</p>';const night=(S.starve?'<p style="color:#ff8a80">🥫 식량이 떨어져 모두 굶었다. 동료 신뢰가 0이 됐고 내구도가 15 깎였다.</p>':'')+(S.boss==1||S.boss==2?'<p style="color:#ffb86b">👹 <b>보스의 밤.</b> 보스를 잡아야 날이 밝는다.</p>':'');const k=S.brk,how='조준, 사격, 이동은 <b>자동</b>이다. 사격과 이동은 아래 버튼으로 끄고 켠다.<br>직접 하려면 <b>터치</b>로 쏘고, 끌어서 조준. 🔄 반대편 · 🪜 위층과 아래층';
   if(k&&k.on)show(`${night}${PC?pcHelp:''}<p style="color:#ff8a80"><b>🔧 엔진 고장! 열차가 멈췄다.</b></p><p>수리 <progress id="gauge" max="100" value="${k.p}"></progress> <span id="gp">${Math.floor(k.p)}%</span></p><p><b>기관실</b>에 있으면 수리가 빨라져!</p>`,[]);
@@ -536,18 +536,18 @@ function tickClock(dt){if(isAnim())return showClock(null);if(isDay()){if(!act&&!
  if(S.phase=='fight'){const b=Z.find(z=>z.kind=='boss');if(b)return showClock(`👹 보스 체력 ${Math.ceil(b.hp)} / ${S.bossMax} ·`,S.night,nightLen(),b.hp/S.bossMax);if(S.night<=0)return showClock(Z.length?`🧟 남은 좀비 ${Z.length}마리를 잡아라`:'🌅 날이 밝아온다…',null,1,Z.length?1:0);return showClock('🌅 날이 밝기까지',S.night,nightLen())}showClock(null)}
 let mG=null;
 function motionFx(t,dt){if(S.phase!='motion'||!motion){if(mG){scene.remove(mG);mG=null;builtKey=null}return}
- const m=motion,T=(m.t+=dt),ex=m.type=='explore';
+ const m=motion,T=(m.t+=dt),ex=m.type=='explore';let last=0;
  if(!mG){mG=new THREE.Group();scene.add(mG);if(ex){m.who.forEach((i,k)=>{const p=person(PEOPLE[S.folk[i].p],null,null,S.folk[i].look);p.rotation.order='YXZ';p.rotation.y=Math.PI/2;mG.add(p)});const l=new THREE.PointLight(0xbfd4ff,1.8,14);l.position.set(3.5,3,0);mG.add(l)}sfx(ex?300:80,.8,.5)}
  if(ex){cam.position.set(-1.15,1.65,0);cam.rotation.set(-.16,-Math.PI/2,0);
   for(const c of trainG.children)if(c.userData.i!=null&&m.who.includes(c.userData.i))c.visible=false;
-  /* 탐사대: 문 앞에 가로 한 줄로 서서 이쪽을 본 뒤, 돌아서 줄 맞춰 나간다 */
-  mG.children.filter(c=>c.userData.pt).forEach((p,k,a)=>{const n=a.length,zi=(k-(n-1)/2)*Math.min(.68,2.6/n),d=Math.max(0,T-1.6)*1.7,x=1.25+d,turn=Math.min(1,Math.max(0,(T-1.25)/.35)),
-   door=Math.max(0,1-Math.abs(x-2)/.8),z=zi*(1-.5*door),go=d>0;
-   p.scale.setScalar(.85);p.rotation.y=-Math.PI/2+Math.PI*turn;animP(p,t,go?'walk':'idle',k);
-   p.position.set(x,(x<2.2?-.02:S.station?-.12:Math.max(-1.15,-.02-(x-2.2)*1.6)),z);})}
+  /* 탐사대: 문 앞에 한 줄로 서서 이쪽을 본 뒤, 문에서 가까운 사람부터 한 명씩 돌아서 나간다 */
+  const a=mG.children.filter(c=>c.userData.pt),n=a.length,W=Math.min(.68,2.6/n),gap=n>1?Math.min(1,5.6/(n-1)):0,zs=a.map((_,k)=>(k-(n-1)/2)*W),ord=a.map((_,k)=>k).sort((p,q)=>Math.abs(zs[p])-Math.abs(zs[q]));last=1.6+(n-1)*gap;
+  a.forEach((p,k)=>{const z0=zs[k],go=1.6+ord.indexOf(k)*gap,d=Math.max(0,T-go)*1.55,L=Math.hypot(.75,z0),u=Math.min(1,d/L),x=1.25+(d<L?.75*u:.75+d-L),h=Math.atan2(.75,-z0),face=h+(Math.PI/2-h)*sst(L-.25,L+.2,d);
+   p.scale.setScalar(.85);p.rotation.y=-Math.PI/2+(face+Math.PI/2)*sst(go-.35,go+.12,T);animP(p,t,d>0?'walk':'idle',k);
+   p.position.set(x,(x<2.2?-.02:S.station?-.12:Math.max(-1.15,-.02-(x-2.2)*1.6)),z0*(1-u))})}
  else{for(const c of trainG.children)if(c.userData.i!=null)c.visible=false;const k=Math.min(1,T/1.6),e=k*k*(3-2*k);
   cam.position.set(-1.1*e,1.65-1.05*e+Math.sin(t/600)*.015,1.2);cam.rotation.set(1.05*e,0,.35*e)}
- const dur=ex?6:5.5,dark=Math.max(0,(T-(ex?4.6:2.2))/(ex?1.2:2.4));eye.style.opacity=Math.min(1,dark);
+ const dur=ex?last+3.4:5.5,dark=Math.max(0,(T-(ex?last+2.1:2.2))/(ex?1.1:2.4));eye.style.opacity=Math.min(1,dark);
  if(T>=dur)endMotion()}
 /* 문 앞 연출: 조준·발사, 들어오기, 돌아서기 */
 let aimK=0;

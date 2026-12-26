@@ -45,7 +45,7 @@ const nightLen=()=>70+Math.min(S.km*2,40),isDay=()=>['meet','station','depart','
 let S=fresh(),Z=[],left=0,spawnT=0,gunT=0,last=0,hurt=0,kick=0,flash=0,room=0,yaw=0,pitch=0,camZ=1,focus=-1,ac,side=-1,aimX=0,viewYaw=0,cross;
 const GUNS={
  pistol:{n:'권총',i:'🔫',c:0,dmg:2,cd:.35,ammo:1,r:1,d:'기본 총. 탄약이 없어도 약하게 쏜다'},
- shotgun:{n:'산탄총',i:'💥',c:40,dmg:3,cd:.9,ammo:2,r:3,d:'넓게 여러 마리를 맞힌다'},
+ shotgun:{n:'산탄총',i:'💥',c:40,dmg:4.5,cd:.9,ammo:1,r:3,d:'넓게 여러 마리를 맞힌다. 한 발에 탄약 1'},
  smg:{n:'기관단총',i:'⚡',c:45,dmg:1,cd:.12,ammo:1,r:1.2,d:'누르고 있으면 연사. 2발에 탄약 1'},
  sniper:{n:'저격총',i:'🎯',c:60,dmg:9,cd:1.2,ammo:4,r:.7,d:'한 발이 강력하다'}};
 const glv=k=>(S.guns||(S.guns={pistol:0}))[k],gun=()=>S.gun||'pistol';
@@ -2052,8 +2052,8 @@ function aimed(){scene.updateMatrixWorld();cam.updateMatrixWorld();const W=cv.cl
   const vx=lo.x-hi.x,vy=lo.y-hi.y,u=Math.max(0,Math.min(1,-(hi.x*vx+hi.y*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(hi.x+vx*u,hi.y+vy*u)/Math.max(W*.05,Math.hypot(edge.x-mid.x,edge.y-mid.y));
   if(d<bd){bd=d;best=z}}
  return best}
-function shoot(auto,second){if(S.phase!='fight'||!R||cool>0)return;const k=gun(),w=GUNS[k];let dmg=gdmg(k);const early=shellsIn(),cut=early>0&&(!auto||auto.in);if(locked(k)&&!cut||second&&mags[gkey()]===0)return;
- if(S.ammo<(k=='shotgun'?1:w.ammo)){if(k!='pistol'){S.gun='pistol';nav();return}dmg/=2}
+function shoot(auto){if(S.phase!='fight'||!R||cool>0)return;const k=gun(),w=GUNS[k];let dmg=gdmg(k);const early=shellsIn(),cut=early>0&&(!auto||auto.in);if(locked(k)&&!cut)return;
+ if(S.ammo<w.ammo){if(k!='pistol'){S.gun='pistol';nav();return}dmg/=2}
  scene.updateMatrixWorld();cam.updateMatrixWorld();const W=cv.clientWidth,H=cv.clientHeight,hits=[];
  for(const z of Z){const m=zm.get(z);if(!m||z.car!=room||!(S.up||z.in||whp(wkey(z.car,z.side,z.off))<=0))continue;const sc=m.scale.y,wr=w.r*(k=='shotgun'&&evo(k)?1.6:1),pt=(y,dx)=>{const p=new THREE.Vector3(m.position.x,m.position.y+y*sc,m.position.z);if(dx)p.addScaledVector(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),dx);return p},px=p=>{const q=p.clone().project(cam);return q.z>1?null:{x:q.x*W/2,y:q.y*H/2}};
   let best=null;const B=z.kind=='boss',wa=m.userData.wa,yh=B?1.22:(wa?.[0]??1.72),yl=B?.75:(wa?.[1]??1),ym=B?1:(wa?.[2]??1.35),hi=px(pt(yh)),lo=px(pt(yl)),side1=px(pt(ym,.3*sc));if(hi&&lo&&side1){const mid=px(pt(ym)),half=Math.hypot(side1.x-mid.x,side1.y-mid.y),vx=lo.x-hi.x,vy=lo.y-hi.y,u=Math.max(0,Math.min(1,-(hi.x*vx+hi.y*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(hi.x+vx*u,hi.y+vy*u),head=Math.hypot(hi.x,hi.y)<Math.max(W*.055*wr*sc,half*.6);
@@ -2064,8 +2064,8 @@ function shoot(auto,second){if(S.phase!='fight'||!R||cool>0)return;const k=gun()
  if(!hits.length)return; // 조준점에 좀비가 없으면 쏘지 않는다 (탄약·대기시간 그대로)
  if(cut){mags[gkey()]=early;reloadT=0;cutT=.16}
  const free=k=='sniper'&&evo(k)&&Math.random()<RAIL_FREE;if(free)pop('⚡ 탄약 절약!','#7af0ff');
- const boost=k=='smg'&&evo(k)?1+spin:1;cool=w.cd*(1-.1*(glv(k)||0))*(evo(k)?EVO[k].cd:1)/(1+.06*Math.min(plus(k),8))/boost;const cost=k=='smg'?((S.burst=((S.burst||0)+1)%(evo(k)?Math.round(3*boost):2))?0:1):k=='shotgun'?(evo(k)&&!second?2:1):free?0:k=='sniper'&&evo(k)?5:w.ammo;S.ammo /* 산탄총은 2연발: 합치면 산탄총 2, 화염 산탄총 3 */=Math.max(0,S.ammo-cost);
- if(k=='smg'&&evo(k)){heat+=cool/5;if(heat>=1){heat=1;overheat()}}cycT=0;{const g=gkey();if(MAG[g]&&!free)mags[g]=(mags[g]??MAG[g][0])-1}if(k=='shotgun'){if(!second){pumpSound(.34);setTimeout(()=>{if(S.phase=='fight'&&gun()=='shotgun'&&!locked('shotgun')){cool=0;shoot(auto&&auto.hp!=null&&!Z.includes(auto)?true:auto,true)}},150)}}else if(k=='sniper'){if(evo(k))pumpSound(.14);else boltSound(.3)}const center=new THREE.Vector3(0,0,.5).unproject(cam);kick=k=='smg'?.4:k=='pistol'?1:1.8;flash=.06;muzzle.material.rotation=Math.random()*6;muzzle.scale.setScalar((k=='shotgun'?.62:k=='sniper'?.55:.36)*(.8+Math.random()*.4));if(!(k=='sniper'&&evo(k)))smoke(muzzle.getWorldPosition(new THREE.Vector3()),k=='smg'?1:3);if(k=='smg'&&evo(k))eject();if(evo(k)&&k=='sniper')railSound();else if(evo(k)&&k=='shotgun')flameSound();else if(evo(k)&&k=='pistol'){sfx(1100,.4,.55);sfx(3200,.45,.45);sfx(160,.5,.6)}else sfx({pistol:1800,shotgun:700,smg:2600,sniper:1100}[k],k=='sniper'?.4:.16,k=='smg'?(evo('smg')?.85:.3):.55);if(k=='smg'&&evo('smg'))sfx(170,.11,.75);
+ const boost=k=='smg'&&evo(k)?1+spin:1;cool=w.cd*(1-.1*(glv(k)||0))*(evo(k)?EVO[k].cd:1)/(1+.06*Math.min(plus(k),8))/boost;const cost=k=='smg'?((S.burst=((S.burst||0)+1)%(evo(k)?Math.round(3*boost):2))?0:1):free?0:k=='sniper'&&evo(k)?5:w.ammo;S.ammo=Math.max(0,S.ammo-cost);
+ if(k=='smg'&&evo(k)){heat+=cool/5;if(heat>=1){heat=1;overheat()}}cycT=0;{const g=gkey();if(MAG[g]&&!free)mags[g]=(mags[g]??MAG[g][0])-1}if(k=='shotgun'){pumpSound(.2)}else if(k=='sniper'){if(evo(k))pumpSound(.14);else boltSound(.3)}const center=new THREE.Vector3(0,0,.5).unproject(cam);kick=k=='smg'?.4:k=='pistol'?1:1.8;flash=.06;muzzle.material.rotation=Math.random()*6;muzzle.scale.setScalar((k=='shotgun'?.62:k=='sniper'?.55:.36)*(.8+Math.random()*.4));if(!(k=='sniper'&&evo(k)))smoke(muzzle.getWorldPosition(new THREE.Vector3()),k=='smg'?1:3);if(k=='smg'&&evo(k))eject();if(evo(k)&&k=='sniper')railSound();else if(evo(k)&&k=='shotgun')flameSound();else if(evo(k)&&k=='pistol'){sfx(1100,.4,.55);sfx(3200,.45,.45);sfx(160,.5,.6)}else sfx({pistol:1800,shotgun:700,smg:2600,sniper:1100}[k],k=='sniper'?.4:.16,k=='smg'?(evo('smg')?.85:.3):.55);if(k=='smg'&&evo('smg'))sfx(170,.11,.75);
  mzL.color.setHex(evo(k)&&k=='shotgun'?0xff6a1a:evo(k)&&k=='sniper'?0x39d8ff:0xffb23d);
  if(evo(k)&&k=='pistol')setTimeout(()=>cylStep++,60);if(evo(k)&&k=='shotgun')flameShot(hits);else if(evo(k)&&k=='sniper')beamShot(hits);else if(k=='shotgun')for(let i=0,n=evo(k)?12:5,sp=evo(k)?.85:.5;i<n;i++)tracer(new THREE.Vector3((Math.random()-.5)*sp,(Math.random()-.5)*sp,.5).unproject(cam));else tracer(hits[0]?hits[0].p:center);
  for(const h of hits){const before=Z.length;hit(h.z,h.head?dmg*2:dmg);if(Z.length<before)S.scrap+=1}stat()}

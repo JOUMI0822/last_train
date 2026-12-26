@@ -492,12 +492,14 @@ function render(){queueMicrotask(healUI);const P=S.phase;
   if(k&&k.on)show(`${night}${PC?pcHelp:''}<p style="color:#ff8a80"><b>🔧 엔진 고장! 열차가 멈췄다.</b></p><p>수리 <progress id="gauge" max="100" value="${k.p}"></progress> <span id="gp">${Math.floor(k.p)}%</span></p><p><b>기관실</b>에 있으면 수리가 빨라져!</p>`,[]);
   else show(night+(k&&k.done?`<p>🚂 <b>엔진이 다시 돈다!</b></p>${PC?pcHelp:''}`:`<p>❄️ 선로가 얼었다. 좀비가 깨어난다!</p>${S.km?'':`<p>${how}</p>`}${PC?pcHelp:''}`),[])}
  if(P=='end')show(`<p style="font-size:18px">${S.msg}</p><p>${S.endless?'♾️ 끝없는 선로 · 최고 '+best()+'일<br>':''}생존: ${S.km}일 · 생존자 ${S.crew}명 · 객차 ${S.cars.length}칸</p>`,[['🏠 홈으로',restart]])}
+/* 감염자를 태웠을 때 동료 한 명을 잃을 확률 */
+const INF_KILL=.4;
 function decide(open){const v=S.v,w=PEOPLE[v.p];let m;
  if(!open){m=v.timeout?'기다리던 사람이 지쳐 눈보라 속으로 돌아갔다.':v.thief?'문을 잠갔다. 그 사람은 욕을 뱉고 돌아섰다. 품에서 칼자루가 보였다.':v.inf?'문을 잠갔다. 유리를 긁는 소리… 감염자였다.':'문을 잠갔다. 그 사람은 말없이 눈보라 속으로 사라졌다.'}
  else if(v.thief){const a=Math.ceil(S.scrap*.4),f=Math.min(S.food,6);S.scrap-=a;S.food-=f;m=`위조 증명서였다! 그 사람은 밤사이 고철 ${a}개와 식량 ${f}을 챙겨 달아났다.`;hurt=.6;sfx(250,.5,.6)}
  else if(!v.inf){S.folk.push(newFolk(v.p,v.g,v.look));syncCrew();for(const k in w[1])S[k]+=w[1][k];S.hp=Math.min(100,S.hp);m=w[0]+' 탑승. 고맙다며 가진 것을 내놓는다.'+bagGift(v)}
  else if(has('med')){S.folk.push(newFolk(v.p,v.g,v.look));syncCrew();m='감염 초기였다! 의무칸에서 치료해 살렸다.'}
- else{const q=S.folk.pop();if(q)keepGear(q);syncCrew();S.hp-=25;m='문을 열자 얼굴이 뒤틀린다. 감염자였다! '+(q?`${jo(PEOPLE[q.p][0],'을','를')} 잃고 내구도 -25`:'내구도 -25');hurt=1;sfx(250,.6,.7)}
+ else{const some=S.folk.length>0,q=some&&Math.random()<INF_KILL?S.folk.pop():null;if(q)keepGear(q);syncCrew();S.hp-=25;m='문을 열자 얼굴이 뒤틀린다. 감염자였다! '+(q?`${jo(PEOPLE[q.p][0],'을','를')} 잃고 내구도 -25`:some?'동료와 함께 가까스로 밖으로 밀어냈다. 다친 사람은 없고 내구도 -25':'내구도 -25');hurt=1;sfx(250,.6,.7)}
  S.msg=m;if(S.hp<=0)return end('열차 안에서 감염이 퍼졌다.');
  nextVisitor()}
 function nextVisitor(){if(--S.queue>0&&full()){S.queue=0;S.msg+='<br>🛏️ 침대가 다 차서 남은 사람들은 발길을 돌렸다.'}if(S.queue>0){S.v=newVisitor();knockSnd();go('meet')}else go('station')}

@@ -45,7 +45,7 @@ const nightLen=()=>70+Math.min(S.km*2,40),isDay=()=>['meet','station','depart','
 let S=fresh(),Z=[],left=0,spawnT=0,gunT=0,last=0,hurt=0,kick=0,flash=0,room=0,yaw=0,pitch=0,camZ=1,focus=-1,ac,side=-1,aimX=0,viewYaw=0,cross;
 const GUNS={
  pistol:{n:'권총',i:'🔫',c:0,dmg:2,cd:.35,ammo:1,r:1,d:'기본 총. 탄약이 없어도 약하게 쏜다'},
- shotgun:{n:'산탄총',i:'💥',c:40,dmg:4.5,cd:.9,ammo:1,r:3,d:'넓게 여러 마리를 맞힌다. 한 발에 탄약 1'},
+ shotgun:{n:'산탄총',i:'💥',c:40,dmg:6,cd:.9,ammo:2,r:3,d:'넓게 여러 마리를 맞힌다. 한 발에 탄약 2'},
  smg:{n:'기관단총',i:'⚡',c:45,dmg:1,cd:.12,ammo:1,r:1.2,d:'누르고 있으면 연사. 2발에 탄약 1'},
  sniper:{n:'저격총',i:'🎯',c:60,dmg:9,cd:1.2,ammo:4,r:.7,d:'한 발이 강력하다'}};
 const glv=k=>(S.guns||(S.guns={pistol:0}))[k],gun=()=>S.gun||'pistol';

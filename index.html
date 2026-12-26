@@ -542,10 +542,13 @@ function motionFx(t,dt){if(S.phase!='motion'||!motion){if(mG){scene.remove(mG);m
  if(!mG){mG=new THREE.Group();scene.add(mG);if(ex){m.who.forEach((i,k)=>{const p=person(PEOPLE[S.folk[i].p],null,null,S.folk[i].look);p.rotation.order='YXZ';p.rotation.y=Math.PI/2;mG.add(p)});const l=new THREE.PointLight(0xbfd4ff,1.8,14);l.position.set(3.5,3,0);mG.add(l)}sfx(ex?300:80,.8,.5)}
  if(ex){cam.position.set(-1.15,1.65,0);cam.rotation.set(-.16,-Math.PI/2,0);
   for(const c of trainG.children)if(c.userData.i!=null&&m.who.includes(c.userData.i))c.visible=false;
-  /* 탐사대: 문 앞에 한 줄로 서서 이쪽을 본 뒤, 문에서 가까운 사람부터 한 명씩 돌아서 나간다 */
-  const a=mG.children.filter(c=>c.userData.pt),n=a.length,W=Math.min(.68,2.6/n),gap=n>1?Math.min(1,5.6/(n-1)):0,zs=a.map((_,k)=>(k-(n-1)/2)*W),ord=a.map((_,k)=>k).sort((p,q)=>Math.abs(zs[p])-Math.abs(zs[q]));last=1.6+(n-1)*gap;
-  a.forEach((p,k)=>{const z0=zs[k],go=1.6+ord.indexOf(k)*gap,d=Math.max(0,T-go)*1.55,L=Math.hypot(.75,z0),u=Math.min(1,d/L),x=1.25+(d<L?.75*u:.75+d-L),h=Math.atan2(.75,-z0),face=h+(Math.PI/2-h)*sst(L-.25,L+.2,d);
-   p.scale.setScalar(.85);p.rotation.y=-Math.PI/2+(face+Math.PI/2)*sst(go-.35,go+.12,T);animP(p,t,d>0?'walk':'idle',k);
+  /* 탐사대: 문 앞에 간격을 두고 한 줄로 서서 이쪽을 본 뒤, 문에서 가까운 사람부터 한 명씩 돌아서 나간다.
+     다섯이 넘으면 줄이 양옆으로 이어지고, 앞사람이 나갈 때마다 한 칸씩 문 쪽으로 다가온다 */
+  const a=mG.children.filter(c=>c.userData.pt),n=a.length,W=n<4||n>5?.74:.64,X0=1.35,D=2-X0,many=n>5,gap=n>1?Math.min(many?.9:1,Math.max(.5,9/(n-1))):0,ord=a.map((_,k)=>k).sort((p,q)=>Math.abs(p-(n-1)/2)-Math.abs(q-(n-1)/2));last=1.6+(n-1)*gap;
+  a.forEach((p,k)=>{const i=many?k:ord.indexOf(k),go=1.6+i*gap,sg=k%2?1:-1;let z0=(k-(n-1)/2)*W,step=0;
+   if(many){let q=k>>1;const w=Math.min(1.1,gap*2-.1);for(let m=k-2;m>=0;m-=2){const b=1.6+m*gap+.12,e=sst(b,b+w,T);q-=e;step=Math.max(step,Math.min(1,7*e*(1-e)))}z0=sg*W*(.5+q)}
+   const d=Math.max(0,T-go)*1.55,L=Math.hypot(D,z0),u=Math.min(1,d/L),x=X0+(d<L?D*u:D+d-L),h=Math.atan2(D,-z0),face=h+(Math.PI/2-h)*sst(L-.25,L+.2,d);
+   p.scale.setScalar(.85);p.rotation.y=-Math.PI/2+(d>0?0:-sg*1.45*step)+(face+Math.PI/2)*sst(go-.35,go+.12,T);animP(p,t,d>0?'walk':'idle',k);
    p.position.set(x,(x<2.2?-.02:S.station?-.12:Math.max(-1.15,-.02-(x-2.2)*1.6)),z0*(1-u))})}
  else{for(const c of trainG.children)if(c.userData.i!=null)c.visible=false;const k=Math.min(1,T/1.6),e=k*k*(3-2*k);
   cam.position.set(-1.1*e,1.65-1.05*e+Math.sin(t/600)*.015,1.2);cam.rotation.set(1.05*e,0,.35*e)}

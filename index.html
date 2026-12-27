@@ -233,8 +233,8 @@ function showPanel(html,btns){const p=$('panel');p.style.visibility='';p.innerHT
 function go(ph){S.phase=ph;focus=-1;render()}
 const bestKey=()=>S.endless?'lasttrain-best':'lasttrain-best-story';
 const bestKm=()=>{try{return Math.max(+localStorage.getItem(bestKey())||0,S.km)}catch(e){return S.km}};
-function restart(){home=null;pStat={};S=fresh();S.folk=[{...newFolk(1),mood:40}];Z=[];room=0;yaw=0;pitch=0;render()}
-function end(t){S.msg=t;Z=[];dropSave();if(!S.endless)try{if(S.km>(+localStorage.getItem(bestKey())||0)){S.newBest=true;localStorage.setItem(bestKey(),S.km)}}catch(e){}if(t.startsWith('🌅')||!R)return go('end');crashT=0;crashStep=0;crashLit=true;crashDark=0;go('crash')}
+function restart(){home=null;pStat={};wid=null;wname='';S=fresh();S.folk=[{...newFolk(1),mood:40}];Z=[];room=0;yaw=0;pitch=0;render()}
+function end(t){S.msg=t;Z=[];closeWorld(t==WIN);if(!S.endless)try{if(S.km>(+localStorage.getItem(bestKey())||0)){S.newBest=true;localStorage.setItem(bestKey(),S.km)}}catch(e){}if(t.startsWith('🌅')||!R)return go('end');crashT=0;crashStep=0;crashLit=true;crashDark=0;go('crash')}
 /* 첫인사: 직업을 밝히지 않는다 */
 const HELLO=['거기 누구 있어요? 제발 열어주세요.','너무 추워요. 잠깐만이라도 들어가게 해주세요.','이 열차, 남쪽으로 가는 거 맞죠? 저도 태워주세요.','사흘을 걸었어요. 부탁이에요, 문 좀 열어주세요.','불빛을 보고 왔어요. 자리 하나만 내주세요.','혼자예요. 해치지 않아요. 열어주세요.','곧 밤이 와요. 여기 두고 가지 마세요.','뭐든 도울게요. 제발 태워주세요.'],hello=v=>HELLO[(v.look||v.p)%HELLO.length];
 const CHECK={
@@ -447,11 +447,50 @@ function endMotion(){const m=motion;motion=null;let msg='';
 function depart(){const need=8+S.cars.length*2;if(S.phase=='pullout'&&arrT<OUT)return;
  if(S.phase!='pullout'&&S.station&&S.fuel>=need&&R&&!still()){focus=-1;S.tab='';arrT=0;sfx(700,1.1,.5);return go('pullout')}
  if(S.fuel<need)return end('연료가 바닥났다. 열차는 눈 속에 멈췄다.');S.fuel-=need;S.food-=S.crew;S.msg='';S.scav=false;S.starve=S.food<0;focus=-1;if(S.food<0){S.hp-=15;S.food=0;S.folk.forEach(f=>f.mood=0);checkTrust();if(S.hp<=0)return end('굶주린 열차는 버티지 못했다.')}Z=[];left=999;S.night=nightLen();S.sdone=0;S.lull=0;S.brk=S.km+1>=13&&Math.random()<.35?{wait:12,p:0,on:false}:null;spawnT=1.5;gunT=2;side=-1;aimX=0;pitch=-1.38;S.up=true;S.folk.forEach(f=>f.cd=3);S.boss=(S.km+1)%20==0?1:0;S.bossMax=300*Math.ceil((S.km+1)/20);if(S.boss){S.ammo+=100;setTimeout(()=>{pop('👹 보스의 밤! 탄약 보급 +100','#ff8a80');stat()},50)}const sq=[];for(const c of S.curses||[]){if(c=='horde')sq.push(...Array(8).fill('normal'));if(c=='frost')S.ammo=Math.max(0,S.ammo-15);if(c=='giant')sq.push(...Array(1+Math.floor(S.km/25)).fill('giant'));if(c=='runner')sq.push(...Array(3+Math.floor(S.km/10)).fill('runner'))}S.curses=[];S.squad=sq;if(S.oldGun&&gun()=='pistol'&&S.ammo>=GUNS[S.oldGun].ammo)S.gun=S.oldGun;delete S.oldGun;go('fight')}
-const SAVE='lasttrain-save';
-const loadSave=()=>{try{const d=JSON.parse(localStorage.getItem(SAVE));return d&&d.folk?d:null}catch(e){return null}};
-const writeSave=()=>{try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}};
-const dropSave=()=>{try{localStorage.removeItem(SAVE)}catch(e){}};
-function resume(){const d=loadSave();if(!d)return;S=d;pStat={};S.day??=DAY;S.auto??=true;S.automove??=true;S.station??=true;if(!S.cars.includes('store'))S.cars.push('store'); /* 창고칸은 기본 칸 */Z=[];room=0;focus=-1;yaw=0;pitch=0;syncCrew();render()}
+/* ---------- 내 열차: 월드처럼 여러 판을 따로 저장한다 ----------
+   열차마다 S(마지막으로 하던 자리), Z(그때의 좀비), am(그날 아침)을 둔다. 쓰러지면 am 으로 돌아간다 */
+const WKEY='lasttrain-worlds',OLDSAVE='lasttrain-save',WMAX=5,okS=s=>!!s&&Array.isArray(s.folk)&&Array.isArray(s.cars);
+let wid=null,wname='',saveT=0,memW=null,saveBad=false;
+function readW(){if(saveBad&&memW)return memW;try{const a=JSON.parse(localStorage.getItem(WKEY)||'[]');return Array.isArray(a)?a.filter(w=>w&&w.id&&okS(w.S)):[]}catch(e){return memW||[]}}
+function putW(a){memW=a;try{localStorage.setItem(WKEY,JSON.stringify(a));saveBad=false}catch(e){saveBad=true}}
+const newName=a=>{let n=1;while(a.some(w=>w.name==n+'호 열차'))n++;return n+'호 열차'},newId=()=>Date.now().toString(36)+rnd(1e6).toString(36);
+/* 최근에 탄 열차가 앞에 온다. 예전 방식의 저장은 1호 열차로 옮긴다 */
+function worlds(){let a=readW();try{const raw=localStorage.getItem(OLDSAVE);if(raw&&a.length<WMAX){let d=null;try{d=JSON.parse(raw)}catch(e){}
+  if(okS(d)){a=[...a,{id:newId(),name:newName(a),S:d,Z:[],am:d,made:Date.now(),played:Date.now()}];putW(a)}if(!saveBad)localStorage.removeItem(OLDSAVE)}}catch(e){}
+ return[...a].sort((x,y)=>(y.played||0)-(x.played||0))}
+const loadSave=()=>worlds()[0]||null;
+/* 지금 자리를 저장한다. 연출 중에는 바로 앞의 저장을 그대로 둔다 */
+function writeSave(){const P=S.phase,ph=P=='special'?S.back:P=='wait'?'dawn':P;if(!wid||act||!['station','depart','dawn','rest','meet','fight'].includes(ph)||P=='meet'&&!S.v||P=='fight'&&(me()<=0||S.hp<=0))return;
+ saveT=0;capStock();const a=readW();let w=a.find(w=>w.id==wid);if(!w)a.push(w={id:wid,name:wname||newName(a),made:Date.now()});
+ w.S={...S,phase:ph};w.Z=P=='fight'?Z:[];w.played=Date.now();if(!w.am||w.am.km!=S.km&&P!='fight')w.am=w.S;putW(a)}
+/* 쓰러지면 그날 아침으로, 종착역에 닿으면 끝없는 선로로 이어진다 */
+function closeWorld(win){const a=readW(),w=a.find(w=>w.id==wid);if(!w)return;
+ if(win){w.won=true;w.S=w.am={...S,phase:'dawn',endless:true,newBest:false,sub:'',tab:'',msg:'🌅 종착역을 지나, 끝없는 선로로 들어섰다.'}}else{w.S=w.am;w.fell=(w.fell||0)+1}
+ w.Z=[];w.played=Date.now();putW(a)}
+function resume(id){const w=id?worlds().find(w=>w.id==id):loadSave();if(!w)return;const d=JSON.parse(JSON.stringify(w));wid=w.id;S=d.S;Z=S.phase=='fight'?(d.Z||[]).filter(z=>z&&'car'in z):[];left=999;spawnT=1.5;gunT=2;act=null;motion=null;aim=false;side=-1;aimX=0;fix=0;cool=0;arrT=OUT;home=null;pStat={};eyeA=1;
+ S.day??=DAY;S.auto??=true;S.automove??=true;S.station??=true;if(!S.cars.includes('store'))S.cars.push('store'); /* 창고칸은 기본 칸 */
+ room=0;focus=-1;yaw=0;pitch=S.phase=='fight'&&S.up?-1.38:0;syncCrew();render()}
+/* 저장하고 홈으로 */
+function saveQuit(){writeSave();act=null;motion=null;focus=-1;lens.on=false;cv.style.opacity=1;if(document.pointerLockElement)document.exitPointerLock();restart();home={mode:'menu',t:0,cue:0};render();pop(saveBad?'⚠️ 이 브라우저는 저장을 막아 두었다':'💾 저장했다',saveBad?'#ff8a80':'#9be37a')}
+function exitBtn(){let b=$('exit');if(!b){b=document.createElement('button');b.id='exit';b.textContent='💾 저장하고 나가기';b.style.cssText='display:none;margin:10px auto 0;font-size:13px;opacity:.85';b.onclick=()=>{if(!tooSoon())saveQuit()};$('panel').after(b)}b.style.display=!wid||['intro','crash','end'].includes(S.phase)?'none':'block'}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)writeSave()});addEventListener('pagehide',()=>writeSave());
+/* 열차 목록과 새 열차 만들기 */
+const ago=t=>{const m=Math.floor((Date.now()-(t||0))/6e4);return m<1?'방금':m<60?m+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'};
+const whereNow=s=>s.phase=='fight'?'🌙 밤 전투 중':s.phase=='meet'?'🚪 방문자를 만나는 중':'☀️ 낮';
+function closeW(){const o=$('worlds');if(o)o.remove()}
+function worldUI(make){closeW();const el=(t,p,txt,css)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(css)e.style.cssText=css;p.append(e);return e},a=worlds();if(!a.length)make=true;
+ const o=el('div',document.body,null,'position:fixed;inset:0;z-index:80;background:rgba(8,13,23,.97);overflow:auto;-webkit-overflow-scrolling:touch');o.id='worlds';o.setAttribute('role','dialog');o.setAttribute('aria-label',make?'새 열차 만들기':'내 열차');
+ o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')closeW()});
+ const b=el('div',o,null,'box-sizing:border-box;max-width:480px;margin:0 auto;padding:20px 14px 28px'),input=(p,v)=>{const i=el('input',p,null,'box-sizing:border-box;width:100%;font:700 17px system-ui,sans-serif;color:#fff;background:#0c1626;border:1px solid #47678f;border-radius:8px;padding:8px 10px');i.maxLength=12;i.value=v;i.setAttribute('aria-label','열차 이름');return i},big='display:block;width:100%;margin:8px 0 0;padding:12px';
+ if(make){el('div',b,'➕ 새 열차 만들기','font-size:20px;font-weight:800;margin-bottom:12px');el('div',b,'열차 이름','opacity:.8;margin-bottom:4px');const n=input(b,newName(a)),go=e=>{wname=n.value.trim()||newName(a);wid=newId();closeW();leave(e)};
+  el('button',b,'🏁 종착역을 향한 여정 (50일)',big).onclick=()=>go(false);el('button',b,'♾️ 끝없는 선로'+(best()?' (최고 '+best()+'일)':''),big).onclick=()=>go(true);
+  el('button',b,'↩️ 돌아가기',big+';opacity:.8').onclick=()=>a.length?worldUI():closeW();return}
+ el('div',b,'🚂 내 열차 '+a.length+'/'+WMAX,'font-size:20px;font-weight:800');if(saveBad)el('div',b,'⚠️ 이 브라우저는 저장을 막아 두었다. 창을 닫으면 사라진다.','color:#ff8a80');
+ for(const w of a){const c=el('div',b,null,'background:#132036;border-radius:12px;padding:12px;margin-top:10px'),s=w.S,i=input(c,w.name);i.onchange=()=>{const all=readW(),q=all.find(q=>q.id==w.id);if(q){q.name=i.value=i.value.trim()||w.name;putW(all);homeUI(loadSave())}};
+  el('div',c,`${s.endless?'♾️ 끝없는 선로':'🏁 종착역을 향한 여정'} · ${s.km}일 · ${whereNow(s)}`,'margin-top:8px');el('div',c,`👥 ${s.folk.length+1}명 · 🚃 ${s.cars.length}칸 · ${ago(w.played)}${w.won?' · 🌅 종착역 도착':''}${w.fell?' · 쓰러짐 '+w.fell+'번':''}`,'opacity:.75;font-size:13px');
+  const r=el('div',c,null,'display:flex;gap:8px;margin-top:8px');el('button',r,'▶️ 이어하기','flex:1;margin:0;background:#2f6b45').onclick=()=>{closeW();resume(w.id)};
+  const d=el('button',r,'🗑️ 지우기','margin:0;white-space:nowrap');d.onclick=()=>{if(!d.dataset.ok){d.dataset.ok=1;d.textContent='정말 지울까?';d.style.background='#8a2a2a';return}putW(readW().filter(q=>q.id!=w.id));homeUI(loadSave());readW().length?worldUI():closeW()}}
+ const full=a.length>=WMAX,n=el('button',b,full?'➕ 자리가 꽉 찼다. 하나를 지우면 만들 수 있다':'➕ 새 열차 만들기',big);n.disabled=full;n.onclick=()=>worldUI(true);el('button',b,'↩️ 닫기',big+';opacity:.8').onclick=closeW}
 function healUI(){if(focus>=0||S.sub||S.healed||!['station','depart','dawn','rest'].includes(S.phase))return;
  const hurtF=S.folk.filter(f=>f.sick||f.wound),nurses=S.folk.filter(f=>f.p==1);if(!hurtF.length||!nurses.length||$('heal'))return;
  const d=document.createElement('div'),ready=nurses.find(n=>n.mood>=25&&!n.sick);d.id='heal';d.innerHTML='<p>💉 <b>간호사의 치료</b> · 하루 한 명</p>';
@@ -459,7 +498,7 @@ function healUI(){if(focus>=0||S.sub||S.healed||!['station','depart','dawn','res
   b.onclick=()=>{if(tooSoon())return;pressT=performance.now();f.sick=0;f.wound=0;S.healed=true;pop(`💉 ${name} 회복!`,'#9be37a');sfx(900,.3,.4);render()};d.append(b)}
  $('panel').append(d)}
 function render(){queueMicrotask(healUI);const P=S.phase;
- if(['station','depart','dawn','rest'].includes(P))writeSave();
+ writeSave();exitBtn();
  const sv=P=='intro'&&loadSave();
  if(P=='intro')homeUI(sv);
  if(P=='crash')show(`<p style="color:#ff8a80;font-size:18px"><b>🕯️ 열차가 멈추고, 불이 하나씩 꺼진다…</b></p><p>${S.msg}</p>`,[]);
@@ -495,7 +534,8 @@ function render(){queueMicrotask(healUI);const P=S.phase;
  if(P=='fight'){const pcHelp='<p style="font-size:13px;opacity:.85">🖱️ 클릭: 시점 고정·발사 (Esc 해제) · 우클릭/S: 뒤 보기<br>⌨️ A·D: 조준 · Space: 발사 · Q·E: 왼쪽/오른쪽 칸 · F: 위·아래층 · R: 창문 수리 · 1~4: 총 변경</p>';const night=(S.starve?'<p style="color:#ff8a80">🥫 식량이 떨어져 모두 굶었다. 동료 신뢰가 0이 됐고 내구도가 15 깎였다.</p>':'')+(S.boss==1||S.boss==2?'<p style="color:#ffb86b">👹 <b>보스의 밤.</b> 보스를 잡아야 날이 밝는다.</p>':'');const k=S.brk,how='조준, 사격, 이동은 <b>자동</b>이다. 사격과 이동은 아래 버튼으로 끄고 켠다.<br>직접 하려면 <b>터치</b>로 쏘고, 끌어서 조준. 🔄 반대편 · 🪜 위층과 아래층';
   if(k&&k.on)show(`${night}${PC?pcHelp:''}<p style="color:#ff8a80"><b>🔧 엔진 고장! 열차가 멈췄다.</b></p><p>수리 <progress id="gauge" max="100" value="${k.p}"></progress> <span id="gp">${Math.floor(k.p)}%</span></p><p><b>기관실</b>에 있으면 수리가 빨라져!</p>`,[]);
   else show(night+(k&&k.done?`<p>🚂 <b>엔진이 다시 돈다!</b></p>${PC?pcHelp:''}`:`<p>❄️ 선로가 얼었다. 좀비가 깨어난다!</p>${S.km?'':`<p>${how}</p>`}${PC?pcHelp:''}`),[])}
- if(P=='end')show(`<p style="font-size:18px">${S.msg}</p><p>${S.endless?'♾️ 끝없는 선로 · 최고 '+best()+'일<br>':''}생존: ${S.km}일 · 생존자 ${S.crew}명 · 객차 ${S.cars.length}칸</p>`,[['🏠 홈으로',restart]])}
+ if(P=='end')show(`<p style="font-size:18px">${S.msg}</p><p>${S.endless?'♾️ 끝없는 선로 · 최고 '+best()+'일<br>':''}생존: ${S.km}일 · 생존자 ${S.crew}명 · 객차 ${S.cars.length}칸</p>`,endBtns())}
+const endBtns=()=>[...(wid&&readW().some(w=>w.id==wid)?[[S.msg==WIN?'♾️ 이 열차로 계속 달리기':S.km?`🌅 ${S.km}일째 아침부터 다시`:'🌅 처음부터 다시',()=>resume(wid)]]:[]),['🏠 홈으로',restart]];
 /* 감염자를 태웠을 때 동료 한 명을 잃을 확률 */
 const INF_KILL=.4;
 function decide(open){const v=S.v,w=PEOPLE[v.p];let m;
@@ -2240,11 +2280,11 @@ function draw(t,dt){clockT=t;const w=cv.clientWidth,h=cv.clientHeight,pr=R.getPi
 let shadeN=0,castKey='';
 function sunShadow(){moon.target.position.set(0,1,cam.position.z);moon.position.set(SUN[0],SUN[1]+1,SUN[2]+cam.position.z);const k=builtKey+winKey;if(k!==castKey){castKey=k;for(const g of[trainG,winG])g.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh)m.castShadow=!m.material.transparent&&!m.material.isMeshBasicMaterial})}if(shadeN++%3==0)R.shadowMap.needsUpdate=true}
 let over,overKey=null;
-function buildOver(){over=document.createElement('div');over.style.cssText='position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;background:#000';$('wrap').append(over)}
+function buildOver(){over=document.createElement('div');over.style.cssText='position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px;background:#000;overflow:auto;justify-content:safe center';$('wrap').append(over)}
 function showOver(a){if(a<=0){over.style.display='none';overKey=null;return}over.style.display='flex';over.style.background=`rgba(0,0,0,${Math.min(1,a)})`;over.style.pointerEvents=a>=1?'auto':'none';
  const key=a>=1?S.km+'|'+S.msg:'';if(key===overKey)return;overKey=key;over.innerHTML='';if(!key)return;
- over.innerHTML=`<div style="color:#ff4d4d;font-weight:800;font-size:clamp(30px,10vw,52px);letter-spacing:3px">GAME OVER</div><div style="opacity:.75;margin:6px 0 16px">${S.msg}</div><div style="opacity:.7">생존 기록</div><div style="font-weight:800;font-size:38px">${S.km}<span style="font-size:20px">일</span></div>${S.newBest?'<div style="color:#ffd36b">🏆 최고 기록 갱신!</div>':'<div style="opacity:.7">최고 기록 '+bestKm()+'일</div>'}<div style="margin:10px 0 14px;opacity:.85">👥 생존자 ${S.crew}명 · 🚃 객차 ${S.cars.length}칸</div>`;
- const b=document.createElement('button');b.textContent='🏠 홈으로';b.onclick=restart;over.append(b)}
+ over.innerHTML=`<div style="color:#ff4d4d;font-weight:800;font-size:clamp(30px,10vw,52px);letter-spacing:3px">GAME OVER</div><div style="opacity:.75;margin:4px 0 8px;font-size:14px">${S.msg}</div><div style="opacity:.7">생존 기록</div><div style="font-weight:800;font-size:34px;line-height:1.2">${S.km}<span style="font-size:20px">일</span></div>${S.newBest?'<div style="color:#ffd36b">🏆 최고 기록 갱신!</div>':'<div style="opacity:.7">최고 기록 '+bestKm()+'일</div>'}<div style="margin:4px 0 8px;opacity:.85">👥 생존자 ${S.crew}명 · 🚃 객차 ${S.cars.length}칸</div>`;
+ const row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:6px';over.append(row);for(const[t,f]of endBtns()){const b=document.createElement('button');b.textContent=t;b.style.cssText='margin:0;padding:8px 10px;font-size:14px';b.onclick=f;row.append(b)}}
 /* 홈: 방공호에서 잠에서 깨어 조종실을 바라본다 → 시작하면 레버를 올리고 출발 */
 let home=null,lever,hand,shelter,doors=[],arms,eye,eyeA=0,alarm,sitArms;
 const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches,WAKE=13.4,GO=12;
@@ -2252,9 +2292,9 @@ let homeMenu=[];
 function homeUI(sv){if(!home)home={mode:!R||still()?'menu':'wake',t:0,cue:0};
  if(home.mode=='wake')return show('',[['⏭️ 건너뛰기',skipHome]]);
  if(home.mode=='go')return show('<p>🚂 <b>'+(home.stage>=2?'방공문 개방. 열차 출발!':'출발 레버를 당기자.')+'</b></p>',[['⏭️ 건너뛰기',skipHome]]);
- homeMenu=[...(sv?[[`▶️ 이어하기 (${sv.km}일 생존${sv.endless?' · 끝없는 선로':''})`,resume]]:[]),['🏁 종착역을 향한 여정',()=>leave(false)],[`♾️ 끝없는 선로${best()?' (최고 '+best()+'일)':''}`,()=>leave(true)]];
+ homeMenu=sv?[[`▶️ 이어하기 (${sv.name} · ${sv.S.km}일)`,()=>resume()],[`🚂 내 열차 ${worlds().length}/${WMAX}`,()=>worldUI()],['➕ 새 열차 만들기',()=>worlds().length<WMAX?worldUI(true):worldUI()]]:[['🏁 종착역을 향한 여정',()=>leave(false)],[`♾️ 끝없는 선로${best()?' (최고 '+best()+'일)':''}`,()=>leave(true)]];
  show('',R?[]:homeMenu)}
-function leave(endless){S.endless=endless;if(!R||still()){home=null;return knock()}home={mode:'go',t:0,cue:0};render()}
+function leave(endless){if(!wid)wid=newId();S.endless=endless;if(!R||still()){home=null;return knock()}home={mode:'go',t:0,cue:0};render()}
 function skipHome(){if(!home)return;if(home.mode=='wake'){home={mode:'menu',t:0,cue:0};render()}else if(home.mode=='go'){home=null;eyeA=1;knock()}}
 function buildShelter(){shelter=new THREE.Group();scene.add(shelter);const C=0x565a60,D=0x33363c,Y=0xe0b020,K=0x17181c;
  box(shelter,14,.03,33,0x3b3d42,0,-1.16,5.5);for(const x of[-7,7]){box(shelter,.5,10,33,C,x,3.6,5.5);for(let z=-9;z<22;z+=4){box(shelter,.4,10,.5,D,x*.95,3.6,z);box(shelter,.1,.18,1.2,0,x*.955,3.2,z+2).material=new THREE.MeshBasicMaterial({color:0xffc877})}}
@@ -2330,7 +2370,7 @@ function titleCard(mode){if(!titleEl){if(!mode)return;titleEl=document.createEle
  if(st.display=='none'){if(mode==1){sfx(70,.6,.8);setTimeout(()=>sfx(60,.7,.9),450)}st.display='block'}
  st.opacity=1;st.pointerEvents=mode==1?'auto':'none';st.cursor=mode==1?'pointer':'';titleEl.classList.toggle('dock',mode==2);
  const key=mode==2?homeMenu.map(b=>b[0]).join('|'):'';if(key===menuKey)return;menuKey=key;const box=titleEl.querySelector('.menu');box.replaceChildren();if(mode!=2)return;
- for(const[text,fn]of homeMenu){const b=document.createElement('button');b.textContent=text;b.onclick=()=>{if(!b.dataset.ok&&loadSave()&&!text.startsWith('▶️')){for(const o of box.children){delete o.dataset.ok;o.textContent=o.dataset.t;o.style.background=o.style.width=o.style.height=o.style.whiteSpace=o.style.overflow=''}b.dataset.ok=1;askAgain(b);b.textContent='⚠️ 저장이 지워진다. 시작?';b.style.background='#8a5a1d';return}fn()};b.dataset.t=text;box.append(b)}}
+ for(const[text,fn]of homeMenu){const b=document.createElement('button');b.textContent=text;b.onclick=()=>fn();box.append(b)}}
 let idleA=0,idleT=0,shelterL=[];
 /* 브라우저는 화면을 한 번 터치하기 전에는 소리를 못 낸다. 인트로 첫 발소리·전등 소리가 들리게 터치로 시작한다 */
 let tapped=false,gateEl=null;function soundGate(){if(gateEl)return;const b=gateEl=document.createElement('button');b.textContent='화면을 터치하여 눈 뜨기';b.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:50;background:#000;color:#fff;border:0;border-radius:0;font-size:13px;text-shadow:0 3px 12px #000,0 0 30px #3a6ea8';
@@ -2457,7 +2497,7 @@ function crash(t,dt){const P=S.phase;
 let slowN=0,slowSum=0;
 function autoRes(ms){if(!R||home&&home.mode!='menu'||document.hidden||!(ms>0)||ms>250)return;slowSum+=ms;if(++slowN<90)return;const avg=slowSum/slowN;slowN=slowSum=0;const pr=R.getPixelRatio();
  if(avg>26&&pr>1)R.setPixelRatio(1);else if(avg>26&&fxOn)fxOn=false;else if(avg>28&&pr>.6)R.setPixelRatio(Math.max(.6,pr-.2));else if(avg>40&&moon.castShadow)moon.castShadow=false}
-function loop(t){autoRes(t-last);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(S.phase=='fight')sim(dt);tickClock(dt);if(S.phase=='wait'){waitT-=dt;if(waitT<=0)knock()}keyAim(dt);autoAim(dt);ambient();if(R&&dataReady)draw(t,dt);requestAnimationFrame(loop)}
+function loop(t){autoRes(t-last);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(S.phase=='fight')sim(dt);tickClock(dt);if((saveT+=dt)>5)writeSave();if(S.phase=='wait'){waitT-=dt;if(waitT<=0)knock()}keyAim(dt);autoAim(dt);ambient();if(R&&dataReady)draw(t,dt);requestAnimationFrame(loop)}
 /* PC 조작: 마우스 시점 고정 + 단축키. e.code를 써서 한/영 상태와 상관없이 동작한다 */
 const keys={},PC=matchMedia('(pointer:fine)').matches;
 cv.addEventListener('pointerdown',e=>{if(e.pointerType=='mouse'&&e.button==0&&S.phase=='fight'&&!document.pointerLockElement){try{const p=cv.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(_){}}});
@@ -2480,7 +2520,7 @@ addEventListener('keyup',e=>{delete keys[e.code];if(e.code=='Space'){held=false;
 addEventListener('blur',()=>{for(const k in keys)delete keys[k];held=false});
 function keyAim(dt){if(S.phase!='fight'){if(document.pointerLockElement===cv)document.exitPointerLock();return}
  const d=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);const lim=S.up?1.9:1;aimX=Math.max(-lim,Math.min(lim,aimX+d*dt*1.6))}
-function start(d){if(d&&d.S){({S,Z,left}=d);if(S.phase=='motion')S.phase='rest';Z=(Z||[]).filter(z=>'car' in z);if(S.phase=='meet'&&!S.v){S.v=newVisitor();S.queue=1}}if(!S.folk){S.folk=[];for(let i=1;i<S.crew;i++)S.folk.push({...newFolk(i%PEOPLE.length),mood:40})}syncCrew();if(S.v&&(S.v.patch||S.v.home==null))S.v=newVisitor();init3d();render();if(!R)$('panel').insertAdjacentHTML('afterbegin','<p>이 기기에서는 3D(WebGL)를 켤 수 없어요.</p>');requestAnimationFrame(loop)}
-window.claude?.hot?.snapshot(()=>({S,Z,left}));
+function start(d){if(d&&d.S){({S,Z,left}=d);wid=d.wid||null;if(S.phase=='motion')S.phase='rest';Z=(Z||[]).filter(z=>'car' in z);if(S.phase=='meet'&&!S.v){S.v=newVisitor();S.queue=1}}if(!S.folk){S.folk=[];for(let i=1;i<S.crew;i++)S.folk.push({...newFolk(i%PEOPLE.length),mood:40})}syncCrew();if(S.v&&(S.v.patch||S.v.home==null))S.v=newVisitor();init3d();render();if(!R)$('panel').insertAdjacentHTML('afterbegin','<p>이 기기에서는 3D(WebGL)를 켤 수 없어요.</p>');requestAnimationFrame(loop)}
+window.claude?.hot?.snapshot(()=>({S,Z,left,wid}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script></body></html>

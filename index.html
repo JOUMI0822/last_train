@@ -303,33 +303,42 @@ let lensWas=false;function lensFx(dt){if(S.phase!='meet'||act||aim)lens.on=false
  if(S.v!==lens.v){lens.v=S.v;lens.on=false}lens.k=damp(lens.k,lens.on?1:0,7,dt);if(S.phase!='meet'){lens.k=0;return}cv.style.cursor=lens.on?'grab':'zoom-in';if(lens.k<.002)return;lens.zs=damp(lens.zs,lens.z,10,dt);lens.ys=damp(lens.ys,lens.yaw,10,dt);lens.ps=damp(lens.ps,lens.pit,10,dt);cam.rotation.y+=lens.ys*lens.k;cam.rotation.x+=lens.ps*lens.k;cam.fov=Math.atan(TAN35/Math.pow(lens.zs,lens.k))*360/Math.PI;cam.updateProjectionMatrix()}
 /* 상처와 찢어진 옷: 무엇인지 글로 알려 주지 않는다. 자리도 사람마다 다르다 */
 /* [뼈, 앞(1)/뒤(-1), 가로, 세로, 크기]: 세로는 목이나 엉덩이 기준 */
-const MARK_AT=[['chest',-1,0,-.09,.27],['chest',-1,-.1,-.16,.27],['chest',-1,.1,-.16,.27],['hips',-1,.03,.12,.27],['chest',1,.115,-.13,.22],['chest',1,-.115,-.15,.22],['hips',1,.09,.13,.24],['hips',1,-.08,.17,.24],['faL',1,0,0,.19],['uaR',1,0,0,.2],['hips',1,-.1,-.12,.24],['hips',-1,.1,-.12,.24]];
+const MARK_AT=[['chest',-1,0,-.09,.27],['chest',-1,-.1,-.16,.27],['chest',-1,.1,-.16,.27],['hips',-1,.03,.12,.27],['chest',1,.115,-.13,.22],['chest',1,.1,-.21,.22],['hips',1,.09,.13,.24],['hips',1,-.07,.03,.24],['faL',1,0,0,.19],['uaR',1,0,0,.2],['hips',1,-.1,-.12,.24],['hips',-1,.1,-.12,.24]];
 /* 자국은 점 하나하나 계산해서 그린다: 외투에 스며 말라붙은 피, 물려 뜯긴 구멍, 그냥 찢긴 옷 */
 const nz=(()=>{const P=new Float32Array(65536);let q=4242;for(let i=0;i<65536;i++)P[i]=(q=q*16807%2147483647)/2147483647;const at=(x,y)=>P[((y&255)<<8)|(x&255)],n=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return(at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b};return(x,y,o=4)=>{let s=0,k=.5;for(;o--;){s+=n(x,y)*k;x=x*2.03+17;y=y*2.03+31;k*=.5}return s}})();
 /* h: 깊이(0 겉면, 1 구멍 속), 색과 투명도를 돌려주는 함수로 칠하고, 깊이 차이로 그림자를 넣는다 */
-function paintMark(x,depth,color){const N=x.canvas.width,I=x.createImageData(N,N),H=new Float32Array(N*N),o=[0,0,0,0];for(let j=0;j<N;j++)for(let i=0;i<N;i++)H[j*N+i]=depth(i/N*2-1,j/N*2-1);
- for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i,h=H[k],up=H[Math.max(0,j-4)*N+i],dn=H[Math.min(N-1,j+3)*N+i],lf=H[j*N+Math.max(0,i-3)];color(i/N*2-1,j/N*2-1,h,o);const e=Math.min(1,Math.min(i,j,N-1-i,N-1-j)/22),sh=1-Math.max(0,h-up)*.8-Math.max(0,h-lf)*.35+Math.max(0,h-dn)*.55;I.data[k*4]=o[0]*sh;I.data[k*4+1]=o[1]*sh;I.data[k*4+2]=o[2]*sh;I.data[k*4+3]=255*Math.min(1,o[3])*e}
- x.putImageData(I,0,0)}
+const MARK_N=512,bumpCv={};function markBump(m){return bumpCv[m]}
+function paintMark(x,depth,color,id){const N=x.canvas.width,I=x.createImageData(N,N),H=new Float32Array(N*N),o=[0,0,0,0];for(let j=0;j<N;j++)for(let i=0;i<N;i++)H[j*N+i]=depth(i/N*2-1,j/N*2-1);
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i,h=H[k],up=H[Math.max(0,j-6)*N+i],dn=H[Math.min(N-1,j+5)*N+i],lf=H[j*N+Math.max(0,i-5)];color(i/N*2-1,j/N*2-1,h,o);const e=Math.min(1,Math.min(i,j,N-1-i,N-1-j)/22),sh=1-Math.max(0,h-up)*.8-Math.max(0,h-lf)*.35+Math.max(0,h-dn)*.55;I.data[k*4]=o[0]*sh;I.data[k*4+1]=o[1]*sh;I.data[k*4+2]=o[2]*sh;I.data[k*4+3]=255*Math.min(1,o[3])*e}
+ x.putImageData(I,0,0);const c=bumpCv[id]=document.createElement('canvas');c.width=c.height=N;const y=c.getContext('2d'),B=y.createImageData(N,N);for(let k=0;k<N*N;k++){B.data[k*4]=B.data[k*4+1]=B.data[k*4+2]=235-215*H[k];B.data[k*4+3]=255}y.putImageData(B,0,0)}
 /* 찢긴 가장자리의 실밥 */
 function fray(x,pts,col){let q=91;const r=()=>(q=q*16807%2147483647)/2147483647;for(const[a,b,d]of pts){const l=4+r()*11,t=d+(r()-.5)*1.7;x.strokeStyle=col(r());x.lineWidth=.6+r()*.7;x.beginPath();x.moveTo(a,b);x.quadraticCurveTo(a+Math.cos(t)*l*.5+(r()-.5)*5,b+Math.sin(t)*l*.5+2,a+Math.cos(t)*l+(r()-.5)*3,b+Math.sin(t)*l+3*r());x.stroke()}}
 const edgePts=(x,depth,n)=>{const N=x.canvas.width,P=[];let q=7;const r=()=>(q=q*16807%2147483647)/2147483647;for(let t=0;t<n*400&&P.length<n;t++){const u=r()*1.6-.8,v=r()*1.6-.8,h=depth(u,v);if(h<.35||h>.65)continue;const g=.02,dx=depth(u+g,v)-depth(u-g,v),dy=depth(u,v+g)-depth(u,v-g);P.push([(u+1)/2*N,(v+1)/2*N,Math.atan2(dy,dx)])}return P};
 const MARKS={2:x=>{ /* 어딘가에 걸려 찢긴 옷: 피가 없고, 벌어진 틈으로 안감이 보인다 */
   const slit=(u,v,X,Y,L,W,T)=>{const c=Math.cos(T),s=Math.sin(T),a=(u-X)*c+(v-Y)*s,b=-(u-X)*s+(v-Y)*c+.05*(nz(a*5+9,X*7+3)-.5),w=W*Math.max(0,1-(a/L)**2)*(.55+.9*nz(a*7+X*30,4));return sst(-.022,.012,w-Math.abs(b))},
   D=(u,v)=>Math.max(slit(u,v,-.2,-.06,.52,.085,1.2),slit(u,v,.12,.05,.4,.06,1.32),slit(u,v,.37,-.12,.2,.035,1.1));
-  paintMark(x,D,(u,v,h,o)=>{const f=nz(u*60,v*14,2),g=nz(u*9+5,v*9);o[0]=62+46*f;o[1]=56+42*f;o[2]=48+36*f;const dirt=.3*sst(.5,.8,g)*Math.exp(-(u*u+v*v)*5);if(h<.5){o[0]*=.35;o[1]*=.34;o[2]*=.33}o[3]=Math.max(h>.5?1:h*1.3,dirt)});
+  paintMark(x,D,(u,v,h,o)=>{const f=nz(u*60,v*14,2),g=nz(u*9+5,v*9);o[0]=62+46*f;o[1]=56+42*f;o[2]=48+36*f;const dirt=.3*sst(.5,.8,g)*Math.exp(-(u*u+v*v)*5);if(h<.5){o[0]*=.35;o[1]*=.34;o[2]*=.33}o[3]=Math.max(h>.5?1:h*1.3,dirt)},2);
   fray(x,edgePts(x,D,120),r=>`rgba(${120+r*70},${116+r*66},${106+r*60},.55)`)},
- 3:x=>{ /* 물린 자리: 옷이 여러 갈래로 뜯겨 구멍이 나고, 피가 배어 아래로 흘러 말랐다 */
-  const G=[[-.2,-.3,.13,.05,-.5],[-.03,-.36,.12,.055,.1],[.15,-.31,.12,.05,.55],[-.17,-.06,.12,.045,.45],[.02,-.02,.15,.06,-.08],[.19,-.09,.09,.04,-.5],[-.02,-.19,.13,.05,.9]];
-  const hole=(u,v)=>{const a=u+.13*(nz(u*7+3,v*7)-.47),b=v+.13*(nz(u*7+40,v*7+9)-.47),e=.55*(nz(u*19+7,v*19)-.47);let h=0;for(const[X,Y,L,W,T]of G){const c=Math.cos(T),s=Math.sin(T),p=((a-X)*c+(b-Y)*s)/L,q=(-(a-X)*s+(b-Y)*c)/W;h=Math.max(h,sst(1.15,.7,Math.hypot(p,q)+e))}return h};
-  const D=(u,v)=>hole(u,v)*(.7+.3*nz(u*12,v*12));
-  paintMark(x,D,(u,v,h,o)=>{const Y=v+.18,w=.5*(nz(u*2.6+11,v*2.6+2)-.47)+.42*(nz(u*9+31,v*9,4)-.47),run=Math.max(0,Y),drip=Math.max(0,nz(u*7.5+60,v*.35,2)-.36),d=Math.hypot(u*(1+.35*run),Y<0?Y*1.15:run/(1+drip*5))+w,f=nz(u*30,v*30,3),g=nz(u*70,v*70,2),
-    soak=sst(.66,.2,d),core=sst(.5,.12,d),edge=sst(.62,.55,d)*sst(.42,.56,d);
-    o[0]=60-28*core+20*(f-.45);o[1]=13-5*core+8*(f-.45);o[2]=7-3*core+5*(f-.45);o[3]=Math.min(.97,(soak*.95+.16*edge)*(.62+.8*g*(1-core*.6)+.35*core));
-    const dr=nz(u*17+80,v*17,2);if(dr>.6&&d<.95)o[3]=Math.max(o[3],.75*sst(.6,.625,dr));
-    if(h>.25){const m=nz(u*20+4,v*20,4),k=sst(.25,.55,h),gl=sst(.56,.66,nz(u*34,v*26+7,3)),dk=1-.75*sst(.66,.86,h);o[0]=mixv(o[0],(34+58*m)*dk+gl*52,k);o[1]=mixv(o[1],(8+11*m)*dk+gl*26,k);o[2]=mixv(o[2],(5+7*m)*dk+gl*24,k);o[3]=Math.max(o[3],k)}});
-  fray(x,edgePts(x,hole,150),r=>`rgba(${34+r*44},${14+r*18},${14+r*16},.75)`)}};
+ 3:x=>{ /* 물린 자리: 뜯겨 나간 옷 사이로 살이 보이고, 위아래 이빨 자국이 둥글게 찍혔다. 둘레는 멍들고 핏줄이 검게 번진다. 피는 아래로 흘러 말랐다 */
+  const TE=[];for(const s of[-1,1])for(let i=0;i<8;i++){const c=Math.abs(i-3.5),a=Math.PI*((s<0?1.1:.1)+.8*i/7),eye=c==2.5,R=.94+.12*((i*7+(s>0?3:0))%5)/5;TE.push([.25*Math.cos(a)*R,.195*Math.sin(a)*R+s*.035,eye?.03:.036-.003*c,eye?.034:.019,a+Math.PI/2,eye?1:.72+.05*((i*3)%4)])}
+  const ROT=[Math.cos(-.22),Math.sin(-.22)],tooth=(u,v)=>{const a=u*ROT[0]-v*ROT[1]+.022*(nz(u*16+3,v*16)-.47),b=u*ROT[1]+v*ROT[0]+.022*(nz(u*16+50,v*16+8)-.47),e=.5*(nz(u*46+7,v*46,2)-.37);let h=0;for(const[X,Y,L,W,T,D]of TE){const dx=a-X,dy=b-Y;if(dx*dx+dy*dy>.006)continue;const c=Math.cos(T),s=Math.sin(T);h=Math.max(h,D*sst(1.35,.55,Math.hypot((dx*c+dy*s)/L,(dy*c-dx*s)/W)+e))}return h},
+  RIP=[[-2.2,.1,.13],[-.42,.03,.26],[1.25,.16,.16],[2.75,.05,.17]],open=(u,v)=>{const a=Math.atan2(v,u);let t=0;for(const[q,w,l]of RIP){const d=Math.atan2(Math.sin(a-q),Math.cos(a-q));t+=l*Math.exp(-d*d/w)}const d=Math.hypot(u/.385,v/.335)+.75*(nz(u*4.2+3,v*4.2+6)-.47)+.42*(nz(u*17+9,v*17,3)-.44);return sst(1.03,.97,d-t)},
+  D=(u,v)=>{const o=open(u,v);return o<=0?0:Math.min(1,.42*o+o*.58*tooth(u,v)+o*.05*nz(u*26,v*26,2))};
+  paintMark(x,D,(u,v,h,o)=>{const r=Math.hypot(u/.25,v/.215),f=nz(u*40,v*40,3),g=nz(u*80+3,v*80,2),n=nz(u*6+21,v*6+4),k=sst(.1,.3,h),T=k>0?tooth(u,v):0,
+    Y=v-.12,run=Math.max(0,Y),dr=Math.max(0,nz(u*9+60,v*.3+5,2)-.33),d=Math.hypot(u*(1+.3*run),Y<0?(Y+.12)*1.05:run/(1+dr*4.2))+.42*(nz(u*3+11,v*3+2)-.47)+.3*(nz(u*11+31,v*11,3)-.44),
+    soak=sst(.66,.36,d),rim=sst(.66,.6,d)*sst(.5,.6,d),spk=nz(u*19+80,v*19,2);
+    /* 옷에 밴 피: 가운데는 검붉게 굳고 가장자리는 갈색 */
+    o[0]=122-34*soak+44*(f-.45);o[1]=20-8*soak+14*(f-.45);o[2]=15-5*soak+10*(f-.45);o[3]=Math.min(.96,soak*(.7+.4*g)+.3*rim);if(spk>.6&&d<1)o[3]=Math.max(o[3],.8*sst(.6,.63,spk));
+    if(k<=0)return;
+    /* 살: 창백한 피부 → 멍 → 이빨 자국 둘레의 붉은 살 */
+    const br=sst(1.55,.75,r+.5*(n-.47)),ring=Math.exp(-((r-1)*(r-1))/.09),yl=sst(1.1,1.6,r+.6*(n-.47)),vn=sst(.05,.012,Math.abs(nz(u*7+70,v*7+30,3)-.44))*sst(.7,1.15,r),q=.86+.28*f;
+    let R=176,G=146,B=134;const mix=(a,b,c,t)=>{R+=(a-R)*t;G+=(b-G)*t;B+=(c-B)*t};mix(128,112,104,yl*.6);mix(120,66,80,br*.8);mix(134,42,40,ring*.62);mix(58,34,58,vn*.75);
+    const bl=sst(.5,.64,nz(u*8+5,v*3.4+9,4)+.16*ring+.1*sst(-.1,.4,v));mix(96,12,10,bl*(.45+.4*ring));mix(34,3,4,sst(.12,.7,T)*.95);
+    const wet=sst(.6,.68,nz(u*34,v*26+7,3))*(bl*.7+T*.3);R=R*q+70*wet;G=G*q+46*wet;B=B*q+44*wet;const e=Math.max(sst(.42,.2,h),.75*sst(1.35,2.1,r));mix(44,10,9,e*.85);
+    o[0]=mixv(o[0],R,k);o[1]=mixv(o[1],G,k);o[2]=mixv(o[2],B,k);o[3]=Math.max(o[3],k)},3);
+  fray(x,edgePts(x,open,230),r=>`rgba(${58+r*50},${26+r*26},${22+r*22},.8)`)}};
 /* 그리는 데 시간이 걸려서 불러올 때 미리 그려 둔다 */
-const markCv={};function markArt(m){if(!markCv[m]){const c=document.createElement('canvas');c.width=c.height=384;MARKS[m](c.getContext('2d'));markCv[m]=c}return markCv[m]}
+const markCv={};function markArt(m){if(!markCv[m]){const c=document.createElement('canvas');c.width=c.height=MARK_N;MARKS[m](c.getContext('2d'));markCv[m]=c}return markCv[m]}
 const tries=()=>3;
 function newVisitor(){const roll=Math.random(),inf=roll<.35,thief=!inf&&roll<.5,p=rnd(PEOPLE.length),r={},mix=['back','ask'].sort(()=>Math.random()-.5);
  mix.forEach(k=>r[k]=1);
@@ -726,7 +735,7 @@ function skinZ(k,x,y,s,r=.022){const F=bodyKit(k).F;let z=-9;for(let i=0;i<F.len
 function stick(s,bone,o){const b=s.userData.bone[bone],a=b.userData.at;b.add(o);o.position.x-=a[0];o.position.y-=a[1];o.position.z-=a[2];o.castShadow=true;return o}
 /* 캔버스 그림을 몸의 굴곡에 맞춰 덧댄다 */
 function decal(s,bone,key,paint,cx,cy,w,h,side){const k=s.userData.k,n=8,g=cached('dc'+[k,key,cx,cy,side],()=>{const g=new THREE.PlaneGeometry(w,h,n,n),P=g.attributes.position,Z=[];for(let i=0;i<P.count;i++)Z.push(skinZ(k,cx+P.getX(i)*side,cy+P.getY(i),side,.03));{const Y=[...Z];for(let i=0;i<Y.length;i++){const c=i%(n+1),r=i/(n+1)|0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const u=c+a,v=r+b;if(u>=0&&v>=0&&u<=n&&v<=n)Z[i]=side>0?Math.max(Z[i],Y[v*(n+1)+u]):Math.min(Z[i],Y[v*(n+1)+u])}}}for(let i=0;i<P.count;i++){const c=i%(n+1),r=i/(n+1)|0;let t=0,q=0;for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const u=c+a,v=r+b;if(u<0||v<0||u>n||v>n)continue;t+=Z[v*(n+1)+u];q++}P.setXYZ(i,cx+P.getX(i)*side,cy+P.getY(i),t/q+side*.02)}g.computeVertexNormals();return g});
- const m=new THREE.Mesh(g,decals[key]||(decals[key]=(()=>{const c=document.createElement('canvas');c.width=c.height=/^mark/.test(key)?384:128;paint(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.anisotropy=4;return lamb({map:t,transparent:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6})})()));m.receiveShadow=true;return stick(s,bone,m)}
+ const m=new THREE.Mesh(g,decals[key]||(decals[key]=(()=>{const c=document.createElement('canvas');c.width=c.height=/^mark/.test(key)?MARK_N:128;paint(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.anisotropy=4;if(key=='mark3')t.encoding=THREE.sRGBEncoding;const q=/^mark/.test(key)?{bumpMap:new THREE.CanvasTexture(markBump(+key.slice(4))),bumpScale:.004,roughness:key=='mark3'?.72:.9,color:key=='mark3'?new THREE.Color(1.2,1.22,1.2):0xffffff}:{};return lamb({map:t,...q,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6})})()));m.receiveShadow=true;stick(s,bone,m);m.castShadow=false;return m}
 const decals={};
 const driver=(g,x,y,z)=>{const o=new THREE.Object3D();o.position.set(x,y,z);g.add(o);return o};
 /* ---------- 몸놀림 ----------

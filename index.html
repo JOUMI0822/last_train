@@ -1208,9 +1208,10 @@ const SUN=[-15,13,-9];
 function reflectMap(){const s=new THREE.Scene(),b=(c,w,h,d,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:new THREE.Color(...c),side:THREE.DoubleSide}));m.material.onBeforeCompile=q=>{q.fragmentShader=q.fragmentShader.replace('#include <fog_fragment>','#include <encodings_fragment>')};m.position.set(x,y,z);s.add(m)};
  b([.09,.1,.12],10,.1,10,0,-3,0);b([.32,.36,.42],10,.1,10,0,4,0);for(const x of[-5,5]){b([.16,.18,.22],.1,8,10,x,0,0);b([1.5,1.7,2],.1,2,3,x*.98,1.2,-2);b([1.5,1.7,2],.1,2,3,x*.98,1.2,2)}for(const z of[-5,5])b([.14,.15,.18],10,8,.1,0,0,z);b([4,3,1.9],1.6,.1,1.6,0,3.8,0);
  const P=new THREE.PMREMGenerator(R),t=P.fromScene(s,.03).texture;P.dispose();return t}
-function init3d(){try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true})}catch(e){R=null;return}
+function init3d(){const C=THREE.ShaderChunk;C.lights_fragment_begin=C.lights_fragment_begin.replace(/RE_Direct\( directLight/g,'if(directLight.color.r+directLight.color.g+directLight.color.b>0.)RE_Direct( directLight');
+ try{R=new THREE.WebGLRenderer({canvas:cv,antialias:!window.WebGL2RenderingContext})}catch(e){R=null;return}
  R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.shadowMap.autoUpdate=false;
- R.setPixelRatio(Math.min(matchMedia('(pointer:coarse)').matches?1.25:1.5,devicePixelRatio||1));scene=new THREE.Scene();scene.background=new THREE.Color(0x070b14);scene.fog=new THREE.Fog(0x070b14,7,38);
+ setLevel(fxLv);scene=new THREE.Scene();scene.background=new THREE.Color(0x070b14);scene.fog=new THREE.Fog(0x070b14,7,38);
  cam=new THREE.PerspectiveCamera(70,1,.05,80);cam.rotation.order='YXZ';scene.add(cam);
  hemi=new THREE.HemisphereLight(0x8aa0c8,0x1a1210,.5);scene.add(hemi);
  moon=new THREE.DirectionalLight(0x6f88c0,.3);moon.position.set(...SUN);scene.add(moon,moon.target);{moon.castShadow=true;const s=moon.shadow,c=s.camera;s.mapSize.set(1024,1024);c.left=-9;c.right=9;c.top=9;c.bottom=-9;c.near=1;c.far=50;s.bias=-.004;s.normalBias=.07}scene.environment=reflectMap();
@@ -1676,8 +1677,8 @@ function buildWindows(){const key=rooms()+JSON.stringify(S.win||{})+JSON.stringi
 /* 선로: 침목과 3m 단위 레일 조각. */
 let track;
 function buildTrack(){if(track)scene.remove(track);track=new THREE.Group();scene.add(track);
- for(let z=-60;z<150;z+=.9)box(track,4.6,.08,.34,0x5a4030,0,-1.11,z).userData.z=z;
- for(const x of[-1.6,1.6])for(let z=-60;z<150;z+=3)box(track,.16,.14,3,0x9aa3b5,x,-1.02,z).userData.z=z}
+ const row=(w,h,d,c,xs,y,step)=>{const o=box(track,w,h,d,c,0,0,0),P=[],M=new THREE.Matrix4();track.remove(o);for(const x of xs)for(let z=-60;z<150;z+=step)P.push([x,y,z]);const m=new THREE.InstancedMesh(o.geometry,o.material,P.length);P.forEach((p,i)=>m.setMatrixAt(i,M.makeTranslation(...p)));m.receiveShadow=true;m.frustumCulled=false;track.add(m);return m};
+ track.userData.ties=row(4.6,.08,.34,0x5a4030,[0],-1.11,.9);row(.16,.14,3,0x9aa3b5,[-1.6,1.6],-1.02,3)}
 /* 바깥 풍경: 하늘(별·달·오로라·구름·먼 설산)은 카메라를 따라다니고, 나무와 전봇대는 열차 속도로 지나간다 */
 let dome,trees,poles;const TREE_Z=170;
 function mergeGeo(list){const P=[],N=[],C=[];for(const[g0,c]of list){const g=g0.toNonIndexed();g.computeVertexNormals();const k=new THREE.Color(c);P.push(...g.attributes.position.array);N.push(...g.attributes.normal.array);for(let i=0;i<g.attributes.position.count;i++)C.push(k.r,k.g,k.b)}
@@ -1759,7 +1760,7 @@ let railPh=0,railT=-1e9,railHit=0;function rattle(t,v=1){v=Math.max(.3,Math.min(
  if(railPh>=1.6){railPh-=1.6;railHit=0}
  if(!still()){if(railHit==0){railHit=1;clunk(false,v)}else if(railHit==1&&railPh>=.42){railHit=2;clunk(true,v)}}
  const hit=a=>railPh>=a&&railPh<a+.14?Math.sin((railPh-a)/.14*Math.PI):0;return still()?0:hit(0)+hit(.42)*.8}
-let tieOff=0;function scrollTrack(dt,spd){if(!track||!spd)return;moveOutside(spd*dt);tieOff=(tieOff+spd*dt)%.9;for(const m of track.children)if(m.geometry.parameters.depth<1)m.position.z=m.userData.z+tieOff}
+let tieOff=0;function scrollTrack(dt,spd){if(!track||!spd)return;moveOutside(spd*dt);tieOff=(tieOff+spd*dt)%.9;track.userData.ties.position.z=tieOff}
 let visBase='';let doorL=[],doorO=0,doorS=0;
 function buildTrain(){trainG.clear();lamps=[];doorL=[];for(let i=0;i<rooms();i++){const g=new THREE.Group(),kind=i?S.cars[i-1]:'engine';g.position.z=i*LEN;trainG.add(g);
  const wall={engine:0x5b3a32,green:0x3f5a46,bed:0x454a73,med:0xaab4c2,gun:0x454c58,shop:0x6e5830}[kind];
@@ -1998,7 +1999,9 @@ function stationFx(t,dt){if(!isAnim()){if(sitArms)sitArms.visible=false;station.
 var warmed=false;
 function warmUp(){warmed=true;try{ac||(ac=new AudioContext())}catch(e){}titleCard(1);titleCard(0); // 소리와 제목판도 미리 준비
  const tmp=new THREE.Group(),vis=[arms,sitArms,hand].map(o=>[o,o.visible]);for(const[o]of vis)o.visible=true;tmp.add(person(PEOPLE[0],null,null,7));tmp.position.set(0,0,cam.position.z-3);scene.add(tmp);
- const off=[];scene.traverse(o=>{if(o.frustumCulled){o.frustumCulled=false;off.push(o)}});paint();for(const o of off)o.frustumCulled=true;scene.remove(tmp);if(R)lookPhoto(0,7);for(const[o,v]of vis)o.visible=v;shownGun=''}
+ const off=[];scene.traverse(o=>{if(o.frustumCulled){o.frustumCulled=false;off.push(o)}});paint();
+ {const sv=shelter.visible,st=station.visible;shelter.visible=false;station.visible=true;const z=zombie();z.traverse(o=>o.frustumCulled=false);const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,.01,0)]),new THREE.LineBasicMaterial({color:0xffe6a0})),b=new THREE.Mesh(castBox,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));tmp.add(z,l,b);const pts=[];scene.traverse(o=>{if(o.frustumCulled&&!off.includes(o)){o.frustumCulled=false;pts.push(o)}});paint();for(const o of pts)o.frustumCulled=true;shelter.visible=sv;station.visible=st;l.geometry.dispose();keepShaders()}
+ for(const o of off)o.frustumCulled=true;scene.remove(tmp);if(R)lookPhoto(0,7);for(const[o,v]of vis)o.visible=v;shownGun=''}
 function updStation(){station.visible=S.station!==false&&!['intro','fight','crash','end'].includes(S.phase);stationL.intensity=station.visible?1.8*(1-.6*dayK):0;stationL.position.z=.6+station.position.z;if(station.visible&&signKm!==S.km+'|'+!!S.endless)fillStation()}
 /* 특별 방문자 꾸미기. 손에 든 물건은 팔의 자식이라 팔과 함께 움직인다 */
 function dressSpecial(p,k){const s=p.userData.body,b=s.userData.bone,K=s.userData.k,at=n=>b[n].userData.at,top=bodyKit(K).d.h,B=(w,h,d,c,x,y,z,to)=>(Math.min(w,h,d)<.06||c==0x555b66||c==0x9aa0aa?box:blob)(to||p,w,h,d,c,x,y,z),
@@ -2159,8 +2162,10 @@ function autoAim(dt){if(S.phase!='fight'||down&&down.drag||!cam)return;const z=(
 /* 반동: 그리는 순간에만 시점을 튕긴다. 조준과 명중 판정은 그대로 */
 /* ---------- 사진 같은 빛 ----------
    장면을 먼저 빛의 세기 그대로 그려 둔 뒤, 맞닿은 틈의 그늘(AO)과 밝은 곳의 빛 번짐을 더하고 마지막에 화면 색으로 바꾼다.
-   느린 기기에서는 autoRes 가 fxOn 을 꺼서 예전처럼 바로 그린다 */
-let FX=null,fxOn=true;
+   느린 기기에서는 autoRes 가 단계(fxLv)를 낮춘다: 해상도 → 그늘과 빛 번짐 끄기 → 해상도 더 */
+let FX=null,fxOn=true,fxLite=false;
+const LEVELS=[[9,1],[1,1],[.85,1],[.85,0],[.7,0],[.6,0]];let fxLv=0;try{fxLv=Math.max(0,Math.min(5,(+localStorage.getItem('lasttrain-fx')||0)-1))}catch(e){}
+function setLevel(n){fxLv=n;const[p,f]=LEVELS[n];R.setPixelRatio(Math.min(p,matchMedia('(pointer:coarse)').matches?1.25:1.5,devicePixelRatio||1));fxLite=!f}
 function buildFx(){const g=R.getContext();if(!R.capabilities.isWebGL2||!g.getExtension('EXT_color_buffer_float')&&!g.getExtension('EXT_color_buffer_half_float'))return fxOn=false;
  const V='varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',sc=new THREE.Scene(),oc=new THREE.OrthographicCamera(-1,1,1,-1,0,1),q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),null);q.frustumCulled=false;sc.add(q);
  const mat=(f,u,o={})=>new THREE.ShaderMaterial({uniforms:u,vertexShader:V,fragmentShader:'varying vec2 vU;'+f,depthTest:false,depthWrite:false,toneMapped:false,...o}),val=v=>({value:v}),rt=(t,f=THREE.LinearFilter)=>new THREE.WebGLRenderTarget(4,4,{type:t,minFilter:f,magFilter:f,depthBuffer:false,generateMipmaps:false}),H=THREE.HalfFloatType,B8=THREE.UnsignedByteType;
@@ -2190,15 +2195,15 @@ function buildFx(){const g=R.getContext();if(!R.capabilities.isWebGL2||!g.getExt
 /* 화면 색 변환을 켜고 끌 때는 재질을 다시 만들어야 한다 */
 function remake(){scene.traverse(o=>{for(const m of[].concat(o.material||[]))m.needsUpdate=true})}
 function paint(){if(fxOn&&!FX)buildFx();if(!fxOn){if(FX&&FX.on){FX.on=0;remake()}return R.render(scene,cam)}const F=FX,W=cv.width,H=cv.height;
- if(F.w!=W||F.h!=H){F.w=W;F.h=H;F.main.setSize(W,H);const s=(t,k)=>t.setSize(Math.max(1,Math.ceil(W/k)),Math.max(1,Math.ceil(H/k)));s(F.a,2);s(F.b,2);s(F.c,4);s(F.d,4);s(F.e,14);s(F.f,14)}
+ if(F.w!=W||F.h!=H){F.w=W;F.h=H;F.lite=null;F.main.setSize(W,H);const s=(t,k)=>t.setSize(Math.max(1,Math.ceil(W/k)),Math.max(1,Math.ceil(H/k)));s(F.a,2);s(F.b,2);s(F.c,4);s(F.d,4);s(F.e,14);s(F.f,14)}
  const tan=Math.tan(cam.fov*Math.PI/360),set=(m,t,x,y)=>{m.uniforms.A.value=t.texture;m.uniforms.S.value.set(x,y)};
  if(!F.on){F.on=1;remake()}
  R.toneMapping=THREE.NoToneMapping;R.setRenderTarget(F.main);R.render(scene,cam);R.toneMapping=THREE.ACESFilmicToneMapping;const sh=R.shadowMap.needsUpdate;R.shadowMap.needsUpdate=false;const inf=R.info.autoReset;R.info.autoReset=false;
- const u=F.ao.uniforms;u.T.value.set(tan*cam.aspect,tan);u.N.value.set(cam.near,cam.far);u.X.value.set(1/W,1/H);F.run(F.ao,F.a);
+ if(!fxLite){const u=F.ao.uniforms;u.T.value.set(tan*cam.aspect,tan);u.N.value.set(cam.near,cam.far);u.X.value.set(1/W,1/H);F.run(F.ao,F.a);
  set(F.blur,F.a,1/F.a.width,0);F.run(F.blur,F.b);set(F.blur,F.b,0,1/F.a.height);F.run(F.blur,F.a);
  set(F.bright,F.main,1/W,1/H);F.bright.uniforms.th.value=.95;F.run(F.bright,F.c);
  set(F.bright,F.c,1.5/F.c.width,1.5/F.c.height);F.bright.uniforms.th.value=0;F.run(F.bright,F.e);
- for(const[p,t]of[[F.c,F.d],[F.e,F.f]]){set(F.gauss,p,1/p.width,0);F.run(F.gauss,t);set(F.gauss,t,0,1/p.height);F.run(F.gauss,p)}
+ for(const[p,t]of[[F.c,F.d],[F.e,F.f]]){set(F.gauss,p,1/p.width,0);F.run(F.gauss,t);set(F.gauss,t,0,1/p.height);F.run(F.gauss,p)}}else if(F.lite!==fxLite){const c=R.getClearColor(new THREE.Color()).clone(),al=R.getClearAlpha();for(const[t,v]of[[F.a,1],[F.c,0],[F.e,0]]){R.setRenderTarget(t);R.setClearColor(v?0xffffff:0,1);R.clear()}R.setClearColor(c,al)}F.lite=fxLite;
  const l=F.last.uniforms;l.O.value=F.a.texture;l.B.value=F.c.texture;l.C.value=F.e.texture;l.day.value=dayK;l.sd.value=Math.random()*99;F.run(F.last,null);R.info.autoReset=inf;R.shadowMap.needsUpdate=sh}
 function recoilRender(){const k=S.phase=='fight'&&!still()?kick:0;cross.style.transform=k?`scale(${1+k*.3})`:'';
  if(!k)return paint();const x=cam.rotation.x,y=cam.rotation.y,z=cam.position.z,dx=k*k*.022+k*.012,dy=(Math.random()-.5)*k*.012;
@@ -2277,9 +2282,17 @@ function draw(t,dt){clockT=t;const w=cv.clientWidth,h=cv.clientHeight,pr=R.getPi
  if(flameT>0){flameT-=dt;if(gun()=='shotgun'&&S.phase=='fight')flameSpray(Math.ceil(dt*240))}
  for(const f of[...fx]){f.t-=dt;if(f.glow){const u=Math.max(0,f.t/f.life);f.m.material.opacity=f.o*u;if(f.gr)f.m.scale.multiplyScalar(1+f.gr*dt);if(f.thin){f.m.scale.x=f.m.scale.z=f.thin*(.15+.85*u*u);beamPlace(f)}}if(f.vx!=null){f.vy-=(f.g??7)*dt;if(f.spin){f.m.rotation.x+=f.spin*dt;f.m.rotation.y+=f.spin*.6*dt}f.m.position.x+=f.vx*dt;f.m.position.y+=f.vy*dt;f.m.position.z+=f.vz*dt}if(f.grow){f.m.scale.multiplyScalar(1+dt*2);f.m.position.z+=dt*.15;f.m.position.y+=dt*.05;f.m.material.opacity=f.o*Math.max(0,f.t/1.2)}
   if(f.t<=0){scene.remove(f.m);if(f.own){f.m.geometry.dispose();f.m.material.dispose()}if(f.glow)f.m.material.dispose();fx.splice(fx.indexOf(f),1)}}
- horrorFx(t,dt);scrollTrack(dt,S.phase=='fight'&&!(S.brk&&S.brk.on)?7:S.phase=='depart'?0:0);buildWindows();updStation();winLabel();crash(t,dt);cine(t,dt);meetFx(t,dt);submitFx(dt);lensFx(dt);motionFx(t,dt);skyFx(dt);crashDim();stationFx(t,dt);skipFx();if(!warmed&&S.phase=='intro')warmUp();radar(t);sunShadow();recoilRender()}
-let shadeN=0,castKey='';
-function sunShadow(){moon.target.position.set(0,1,cam.position.z);moon.position.set(SUN[0],SUN[1]+1,SUN[2]+cam.position.z);const k=builtKey+winKey;if(k!==castKey){castKey=k;for(const g of[trainG,winG])g.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh)m.castShadow=!m.material.transparent&&!m.material.isMeshBasicMaterial})}if(shadeN++%3==0)R.shadowMap.needsUpdate=true}
+ horrorFx(t,dt);scrollTrack(dt,S.phase=='fight'&&!(S.brk&&S.brk.on)?7:S.phase=='depart'?0:0);buildWindows();updStation();winLabel();crash(t,dt);cine(t,dt);meetFx(t,dt);submitFx(dt);lensFx(dt);motionFx(t,dt);skyFx(dt);crashDim();stationFx(t,dt);skipFx();if(!warmed&&S.phase=='intro')warmUp();radar(t);sunShadow();recoilRender();keepShaders()}
+let keepN=0,keepL;function keepShaders(){const L=R.info.programs;if(L!==keepL){keepL=L;keepN=0}while(keepN<L.length)L[keepN++].usedTimes++}
+let shadeN=0;const castKey=[],castM=[];
+function castAll(g,key,n){const old=castM[n]||[];if(key===castKey[n]){for(const m of old)m.visible=g.visible;return}castKey[n]=key;for(const m of old){scene.remove(m);m.geometry.dispose()}
+ g.updateWorldMatrix(true,true);const L=[[],[]],free=o=>o===lever||o===doorWin||doorL.includes(o)||o.userData.i!=null;
+ (function walk(o,f){f=f||free(o);if(o.isMesh&&!o.isSkinnedMesh){const c=!o.material.transparent&&!o.material.isMeshBasicMaterial;o.castShadow=c&&f;if(c&&!f&&o.visible)L[o.material.side==THREE.DoubleSide?1:0].push(o)}for(const c of o.children)walk(c,f)})(g,false);
+ const v=new THREE.Vector3();castM[n]=L.map((A,s)=>{const P=[],I=[];for(const o of A){let q=o.geometry;if(q.type=='BoxGeometry'){q.boundingBox||q.computeBoundingBox();const b=q.boundingBox,w=v.subVectors(b.max,b.min).clone(),c=b.getCenter(v).clone();q=castBox;castS.makeScale(w.x,w.y,w.z).setPosition(c).premultiply(o.matrixWorld)}else castS.copy(o.matrixWorld);
+  const p=q.attributes.position.array,e=castS.elements,b=P.length/3,ix=q.index?q.index.array:null,N=ix?ix.length:p.length/3,flip=castS.determinant()<0;for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1],z=p[i+2];P.push(e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14])}for(let i=0;i<N;i+=3){const a=b+(ix?ix[i]:i),c=b+(ix?ix[i+1]:i+1),d=b+(ix?ix[i+2]:i+2);flip?I.push(a,d,c):I.push(a,c,d)}}
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(P,3));G.setIndex(I);const m=new THREE.Mesh(G,castMat[s]);m.castShadow=true;m.frustumCulled=false;m.visible=g.visible;m.renderOrder=99;scene.add(m);return m})}
+const castBox=(()=>{const g=new THREE.BufferGeometry(),h=.5;g.setAttribute('position',new THREE.Float32BufferAttribute([-h,-h,-h,h,-h,-h,h,h,-h,-h,h,-h,-h,-h,h,h,-h,h,h,h,h,-h,h,h],3));g.setIndex([0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,3,6,2,3,7,6,0,4,7,0,7,3,1,2,6,1,6,5]);return g})(),castS=new THREE.Matrix4(),castMat=[THREE.FrontSide,THREE.DoubleSide].map(side=>new THREE.MeshBasicMaterial({side,colorWrite:false,depthWrite:false}));
+function sunShadow(){moon.target.position.set(0,1,cam.position.z);moon.position.set(SUN[0],SUN[1]+1,SUN[2]+cam.position.z);castAll(trainG,builtKey,0);castAll(winG,winKey,1);if(shadeN++%3==0)R.shadowMap.needsUpdate=true}
 let over,overKey=null;
 function buildOver(){over=document.createElement('div');over.style.cssText='position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px;background:#000;overflow:auto;justify-content:safe center';$('wrap').append(over)}
 function showOver(a){if(a<=0){over.style.display='none';overKey=null;return}over.style.display='flex';over.style.background=`rgba(0,0,0,${Math.min(1,a)})`;over.style.pointerEvents=a>=1?'auto':'none';
@@ -2497,9 +2510,10 @@ function crash(t,dt){const P=S.phase;
  /* 머리를 부딪힌 순간 눈앞이 캄캄해졌다가 돌아온다 */
  showOver(T>=T_LAND&&T<T_LAND+.4?.92*(1-ease((T-T_LAND-.06)/.32)):(T-T_BLACK)*3);
  if(P=='crash'&&T>T_END)go('end')}
-let slowN=0,slowSum=0;
-function autoRes(ms){if(!R||home&&home.mode!='menu'||document.hidden||!(ms>0)||ms>250)return;slowSum+=ms;if(++slowN<90)return;const avg=slowSum/slowN;slowN=slowSum=0;const pr=R.getPixelRatio();
- if(avg>26&&pr>1)R.setPixelRatio(1);else if(avg>26&&fxOn)fxOn=false;else if(avg>28&&pr>.6)R.setPixelRatio(Math.max(.6,pr-.2));else if(avg>40&&moon.castShadow)moon.castShadow=false}
+let slowN=0,slowSum=0,slowKey='',slowPrev=0,slowFail=0,slowStop=false;
+function autoRes(ms){if(!R||slowStop||document.hidden||!(ms>0)||ms>250)return;const k=S.phase+(home&&home.mode);if(k!==slowKey){slowKey=k;slowN=-10;slowSum=slowPrev=0;return}if(++slowN<=0)return;slowSum+=ms;if(slowN<45)return;const avg=slowSum/slowN;slowN=-6;slowSum=0;
+ if(slowPrev&&avg>slowPrev*.93){if(++slowFail>1){slowStop=true;setLevel(Math.max(0,fxLv-2));return}}else slowFail=0;
+ slowPrev=0;if(avg>20&&fxLv<LEVELS.length-1){slowPrev=avg;const p=R.getPixelRatio(),l=fxLite;do setLevel(fxLv+1);while(R.getPixelRatio()==p&&fxLite==l&&fxLv<LEVELS.length-1);try{localStorage.setItem('lasttrain-fx',fxLv)}catch(e){}}}
 function loop(t){autoRes(t-last);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(S.phase=='fight')sim(dt);tickClock(dt);if((saveT+=dt)>5)writeSave();if(S.phase=='wait'){waitT-=dt;if(waitT<=0)knock()}keyAim(dt);autoAim(dt);ambient();if(R&&dataReady)draw(t,dt);requestAnimationFrame(loop)}
 /* PC 조작: 마우스 시점 고정 + 단축키. e.code를 써서 한/영 상태와 상관없이 동작한다 */
 const keys={},PC=matchMedia('(pointer:fine)').matches;

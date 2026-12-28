@@ -2179,8 +2179,10 @@ function autoAim(dt){if(S.phase!='fight'||down&&down.drag||!cam)return;const z=(
    장면을 먼저 빛의 세기 그대로 그려 둔 뒤, 맞닿은 틈의 그늘(AO)과 밝은 곳의 빛 번짐을 더하고 마지막에 화면 색으로 바꾼다.
    느린 기기에서는 autoRes 가 단계(fxLv)를 낮춘다: 해상도 → 그늘과 빛 번짐 끄기 → 해상도 더 */
 let FX=null,fxOn=true,fxLite=false;
-const LEVELS=[[9,1],[1,1],[.85,1],[.85,0],[.7,0],[.6,0]];let fxLv=0;try{fxLv=Math.max(0,Math.min(5,(+localStorage.getItem('lasttrain-fx')||0)-1))}catch(e){}
-function setLevel(n){fxLv=n;const[p,f]=LEVELS[n];R.setPixelRatio(Math.min(p,matchMedia('(pointer:coarse)').matches?1.25:1.5,devicePixelRatio||1));fxLite=!f}
+const LEVELS=[[1,1],[.84,1],[.84,0],[.7,0],[.58,0]],TOUCH=matchMedia('(pointer:coarse)').matches;let fxLv=0;try{fxLv=Math.max(0,Math.min(4,(+localStorage.getItem('lasttrain-fx2')||0)-1))}catch(e){}
+/* 가장 선명한 단계: 기기 해상도 그대로, 다만 화면 전체로 150만(컴퓨터는 260만) 픽셀까지만 */
+function fitRes(){const a=Math.max(1,cv.clientWidth*cv.clientHeight),top=Math.min(devicePixelRatio||1,Math.sqrt((TOUCH?1.5e6:2.6e6)/a)),p=Math.round(Math.max(Math.min(1,top)*.7,top*LEVELS[fxLv][0])*100)/100;if(Math.abs(p-R.getPixelRatio())>.005)R.setPixelRatio(p)}
+function setLevel(n){fxLv=n;const f=LEVELS[n][1];fitRes();fxLite=!f}
 function buildFx(){const g=R.getContext();if(!R.capabilities.isWebGL2||!g.getExtension('EXT_color_buffer_float')&&!g.getExtension('EXT_color_buffer_half_float'))return fxOn=false;
  const V='varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',sc=new THREE.Scene(),oc=new THREE.OrthographicCamera(-1,1,1,-1,0,1),q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),null);q.frustumCulled=false;sc.add(q);
  const mat=(f,u,o={})=>new THREE.ShaderMaterial({uniforms:u,vertexShader:V,fragmentShader:'varying vec2 vU;'+f,depthTest:false,depthWrite:false,toneMapped:false,...o}),val=v=>({value:v}),rt=(t,f=THREE.LinearFilter)=>new THREE.WebGLRenderTarget(4,4,{type:t,minFilter:f,magFilter:f,depthBuffer:false,generateMipmaps:false}),H=THREE.HalfFloatType,B8=THREE.UnsignedByteType;
@@ -2262,7 +2264,7 @@ function sim(dt){breakdown(dt);if(!Number.isFinite(S.night))S.night=nightLen();i
   else if(crewRepair(near))f.cd=5*rest/ability(f)});
  if(me()<=0)end('좀비에게 쓰러졌다. 관리자를 잃은 열차는 멈췄다.');else if(S.hp<=0)end('침입한 좀비들이 열차를 망가뜨렸다.');else if((S.night=Math.max(0,S.night-dt))<=0){if(Z.length||S.boss==1)S.lull=0;else if((S.lull=(S.lull||0)+dt)>=2.5){S.lull=0;arrive()}}}
 let breathT=0;
-function draw(t,dt){clockT=t;const w=cv.clientWidth,h=cv.clientHeight,pr=R.getPixelRatio();
+function draw(t,dt){clockT=t;fitRes();const w=cv.clientWidth,h=cv.clientHeight,pr=R.getPixelRatio();
  if(cv.width!=Math.floor(w*pr)||cv.height!=Math.floor(h*pr)){R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
  room=Math.min(room,rooms()-1);
  const k=S.cars.join()+'|'+S.folk.map(f=>[f.p,f.look,f.gun,f.armor]).join();if(k!==builtKey){builtKey=k;buildTrain()}
@@ -2532,10 +2534,13 @@ function crash(t,dt){const P=S.phase;
  /* 머리를 부딪힌 순간 눈앞이 캄캄해졌다가 돌아온다 */
  showOver(T>=T_LAND&&T<T_LAND+.4?.92*(1-ease((T-T_LAND-.06)/.32)):(T-T_BLACK)*3);
  if(P=='crash'&&T>T_END)go('end')}
-let slowN=0,slowSum=0,slowKey='',slowPrev=0,slowFail=0,slowStop=false;
-function autoRes(ms){if(!R||slowStop||document.hidden||!(ms>0)||ms>250)return;const k=S.phase+(home&&home.mode);if(k!==slowKey){slowKey=k;slowN=-10;slowSum=slowPrev=0;return}if(++slowN<=0)return;slowSum+=ms;if(slowN<45)return;const avg=slowSum/slowN;slowN=-6;slowSum=0;
- if(slowPrev&&avg>slowPrev*.93){if(++slowFail>1){slowStop=true;setLevel(Math.max(0,fxLv-2));return}}else slowFail=0;
- slowPrev=0;if(avg>20&&fxLv<LEVELS.length-1){slowPrev=avg;const p=R.getPixelRatio(),l=fxLite;do setLevel(fxLv+1);while(R.getPixelRatio()==p&&fxLite==l&&fxLv<LEVELS.length-1);try{localStorage.setItem('lasttrain-fx',fxLv)}catch(e){}}}
+let slowN=0,slowSum=0,slowKey='',slowPrev=0,slowFail=0,slowStop=false,fastN=0;const slowAt=[0,0,0,0,0];
+/* 두 번 이어서 느릴 때만 한 단계 낮추고, 10초쯤 여유가 있으면 다시 올려 본다. 두 번 느렸던 단계로는 다시 가지 않는다 */
+function saveLevel(){try{localStorage.setItem('lasttrain-fx2',fxLv)}catch(e){}}
+let slowRow=0;function autoRes(ms){if(!R||slowStop||document.hidden||!(ms>0)||ms>250)return;const k=S.phase+(home&&home.mode);if(k!==slowKey){slowKey=k;slowN=-15;slowSum=slowPrev=slowRow=0;return}if(++slowN<=0)return;slowSum+=Math.min(ms,80);if(slowN<45)return;const avg=slowSum/slowN;slowN=0;slowSum=0;
+ if(slowPrev){if(avg>slowPrev*.93){if(++slowFail>2){slowStop=true;setLevel(Math.max(0,fxLv-3));return saveLevel()}}else slowFail=0;slowPrev=0}
+ if(avg>21){fastN=0;if(++slowRow>1&&fxLv<LEVELS.length-1){slowRow=0;slowPrev=avg;slowN=-6;slowAt[fxLv]++;setLevel(fxLv+1);saveLevel()}return}
+ slowRow=0;if(avg<17.6&&fxLv>0&&slowAt[fxLv-1]<2){if(++fastN>13){fastN=0;slowN=-6;setLevel(fxLv-1);saveLevel()}}else fastN=0}
 function loop(t){autoRes(t-last);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(S.phase=='fight')sim(dt);tickClock(dt);if((saveT+=dt)>5)writeSave();if(S.phase=='wait'){waitT-=dt;if(waitT<=0)knock()}keyAim(dt);autoAim(dt);ambient();if(R&&dataReady)draw(t,dt);requestAnimationFrame(loop)}
 /* PC 조작: 마우스 시점 고정 + 단축키. e.code를 써서 한/영 상태와 상관없이 동작한다 */
 const keys={},PC=matchMedia('(pointer:fine)').matches;

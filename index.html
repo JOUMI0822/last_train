@@ -1226,7 +1226,7 @@ function init3d(){const C=THREE.ShaderChunk;C.lights_fragment_begin=C.lights_fra
  C.shadowmap_pars_fragment=C.shadowmap_pars_fragment.replace(/shadow = \(/,'float q4=texture2DCompare(shadowMap,shadowCoord.xy+vec2(dx0,dy0),shadowCoord.z)+texture2DCompare(shadowMap,shadowCoord.xy+vec2(dx1,dy0),shadowCoord.z)+texture2DCompare(shadowMap,shadowCoord.xy+vec2(dx0,dy1),shadowCoord.z)+texture2DCompare(shadowMap,shadowCoord.xy+vec2(dx1,dy1),shadowCoord.z);if(q4<.5||q4>3.5)shadow=q4*.25;else shadow = (');
  try{R=new THREE.WebGLRenderer({canvas:cv,antialias:!window.WebGL2RenderingContext})}catch(e){R=null;return}
  R.debug.checkShaderErrors=false;if(R.capabilities.isWebGL2)NTX.value=noiseTex();R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.shadowMap.autoUpdate=false;
- setLevel(fxLv);scene=new THREE.Scene();scene.background=new THREE.Color(0x070b14);scene.fog=new THREE.Fog(0x070b14,7,38);
+ setLevel(fxLv);qualBtn();scene=new THREE.Scene();scene.background=new THREE.Color(0x070b14);scene.fog=new THREE.Fog(0x070b14,7,38);
  cam=new THREE.PerspectiveCamera(70,1,.05,80);cam.rotation.order='YXZ';scene.add(cam);
  hemi=new THREE.HemisphereLight(0x8aa0c8,0x1a1210,.5);scene.add(hemi);
  moon=new THREE.DirectionalLight(0x6f88c0,.3);moon.position.set(...SUN);scene.add(moon,moon.target);{moon.castShadow=true;const s=moon.shadow,c=s.camera;s.mapSize.set(1024,1024);c.left=-9;c.right=9;c.top=9;c.bottom=-9;c.near=1;c.far=50;s.bias=-.004;s.normalBias=.07}scene.environment=reflectMap();
@@ -2180,9 +2180,25 @@ function autoAim(dt){if(S.phase!='fight'||down&&down.drag||!cam)return;const z=(
    느린 기기에서는 autoRes 가 단계(fxLv)를 낮춘다: 해상도 → 그늘과 빛 번짐 끄기 → 해상도 더 */
 let FX=null,fxOn=true,fxLite=false;
 const LEVELS=[[1,1],[.84,1],[.84,0],[.7,0],[.58,0]],TOUCH=matchMedia('(pointer:coarse)').matches;let fxLv=0;try{fxLv=Math.max(0,Math.min(4,(+localStorage.getItem('lasttrain-fx2')||0)-1))}catch(e){}
+/* 화질 설정: [이름, 해상도 비율, 그늘·빛 번짐, 설명]. 자동이면 autoRes 가 고른다 */
+const QUAL={auto:['🤖 자동',0,1,'기기에 맞춰 알아서'],max:['💎 최고',1,1,'가장 선명, 가장 무거움'],high:['✨ 높음',1,1,'선명'],mid:['👍 보통',.7,1,'선명함과 속도의 중간'],low:['🚀 낮음',.5,0,'흐리지만 가장 부드러움']};
+let qual='auto';try{const q=localStorage.getItem('lasttrain-quality');if(Object.hasOwn(QUAL,q))qual=q}catch(e){}
 /* 가장 선명한 단계: 기기 해상도 그대로, 다만 화면 전체로 150만(컴퓨터는 260만) 픽셀까지만 */
-function fitRes(){const a=Math.max(1,cv.clientWidth*cv.clientHeight),top=Math.min(devicePixelRatio||1,Math.sqrt((TOUCH?1.5e6:2.6e6)/a)),p=Math.round(Math.max(Math.min(1,top)*.7,top*LEVELS[fxLv][0])*100)/100;if(Math.abs(p-R.getPixelRatio())>.005)R.setPixelRatio(p)}
-function setLevel(n){fxLv=n;const f=LEVELS[n][1];fitRes();fxLite=!f}
+function resFor(q){const a=Math.max(1,cv.clientWidth*cv.clientHeight),d=devicePixelRatio||1,m=q=='max',top=Math.min(m?d*1.25:d,Math.sqrt((m?4e6:TOUCH?1.5e6:2.6e6)/a)),k=q=='auto'?Math.max(Math.min(1,top)*.7,top*LEVELS[fxLv][0]):top*QUAL[q][1];return Math.round(k*100)/100}
+function fitRes(){const p=resFor(qual);if(Math.abs(p-R.getPixelRatio())>.005)R.setPixelRatio(p)}
+function setLevel(n){fxLv=n;const f=LEVELS[n][1];fitRes();fxLite=qual=='auto'?!f:!QUAL[qual][2]}
+function setQual(q){qual=q;try{localStorage.setItem('lasttrain-quality',q)}catch(e){}if(q=='auto'){slowStop=false;slowFail=slowPrev=slowRow=fastN=0;slowAt.fill(0);slowKey='';fxLv=0}if(R)setLevel(fxLv);qualBtn()}
+function qualBtn(){let b=$('qual');if(!R){if(b)b.remove();return}if(!b){b=document.createElement('button');b.id='qual';b.style.cssText='display:block;margin:10px auto 0;font-size:13px;opacity:.85';b.onclick=()=>$('qbox')?closeQ():qualUI();document.querySelector('main').append(b)}b.textContent='🖥️ 화질: '+QUAL[qual][0].slice(QUAL[qual][0].indexOf(' ')+1)}
+let qT=0;function closeQ(){clearInterval(qT);const o=$('qbox');if(o)o.remove();const b=$('qual');if(b)b.focus({preventScroll:true})}
+function qualUI(){closeQ();held=false;if(document.pointerLockElement)document.exitPointerLock();const el=(t,p,txt,css)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(css)e.style.cssText=css;p.append(e);return e};
+ const o=el('div',document.body,null,'position:fixed;left:0;right:0;bottom:0;z-index:70;box-sizing:border-box;max-width:560px;max-height:60vh;overflow:auto;margin:0 auto;padding:14px 14px calc(14px + env(safe-area-inset-bottom));background:#132036;border:1px solid #47678f;border-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 -8px 30px #000a');o.id='qbox';o.setAttribute('role','dialog');o.setAttribute('aria-label','화질 고르기');
+ o.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Escape')closeQ()});
+ const h=el('div',o,null,'display:flex;justify-content:space-between;align-items:center;gap:8px');el('b',h,'🖥️ 화질','font-size:17px');const now=el('span',h,'','font-size:13px;opacity:.85;font-variant-numeric:tabular-nums');
+ const g=el('div',o,null,'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px'),B={};
+ for(const k in QUAL){const b=B[k]=el('button',g,null,'margin:0;text-align:left;padding:8px 10px'+(k=='auto'?';grid-column:1/-1':''));el('b',b,QUAL[k][0]);el('div',b,'','font-size:12px;opacity:.8;word-break:keep-all');b.onclick=()=>{setQual(k);mark()}}
+ const x=el('button',o,'✔️ 닫고 계속하기','display:block;width:100%;margin:8px 0 0;padding:11px;background:#2f6b45');x.onclick=closeQ;
+ const mark=()=>{for(const k in B){const on=k==qual;B[k].setAttribute('aria-pressed',on);B[k].style.background=on?'#2b5a8f':'';B[k].style.borderColor=on?'#9fd0ff':'';B[k].lastChild.textContent=QUAL[k][3]+(k=='auto'?'':' · '+Math.floor(cv.clientWidth*resFor(k))+'픽셀')}};mark();
+ let n=frameN,t=performance.now();now.textContent='재는 중…';qT=setInterval(()=>{const q=performance.now(),f=Math.round((frameN-n)*1000/(q-t));n=frameN;t=q;now.textContent=`지금 ${cv.width}×${cv.height} · 1초에 ${f}장`},1000);x.focus({preventScroll:true})}
 function buildFx(){const g=R.getContext();if(!R.capabilities.isWebGL2||!g.getExtension('EXT_color_buffer_float')&&!g.getExtension('EXT_color_buffer_half_float'))return fxOn=false;
  const V='varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',sc=new THREE.Scene(),oc=new THREE.OrthographicCamera(-1,1,1,-1,0,1),q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),null);q.frustumCulled=false;sc.add(q);
  const mat=(f,u,o={})=>new THREE.ShaderMaterial({uniforms:u,vertexShader:V,fragmentShader:'varying vec2 vU;'+f,depthTest:false,depthWrite:false,toneMapped:false,...o}),val=v=>({value:v}),rt=(t,f=THREE.LinearFilter)=>new THREE.WebGLRenderTarget(4,4,{type:t,minFilter:f,magFilter:f,depthBuffer:false,generateMipmaps:false}),H=THREE.HalfFloatType,B8=THREE.UnsignedByteType;
@@ -2537,11 +2553,11 @@ function crash(t,dt){const P=S.phase;
 let slowN=0,slowSum=0,slowKey='',slowPrev=0,slowFail=0,slowStop=false,fastN=0;const slowAt=[0,0,0,0,0];
 /* 두 번 이어서 느릴 때만 한 단계 낮추고, 10초쯤 여유가 있으면 다시 올려 본다. 두 번 느렸던 단계로는 다시 가지 않는다 */
 function saveLevel(){try{localStorage.setItem('lasttrain-fx2',fxLv)}catch(e){}}
-let slowRow=0;function autoRes(ms){if(!R||slowStop||document.hidden||!(ms>0)||ms>250)return;const k=S.phase+(home&&home.mode);if(k!==slowKey){slowKey=k;slowN=-15;slowSum=slowPrev=slowRow=0;return}if(++slowN<=0)return;slowSum+=Math.min(ms,80);if(slowN<45)return;const avg=slowSum/slowN;slowN=0;slowSum=0;
+let slowRow=0,frameN=0;function autoRes(ms){frameN++;if(!R||qual!='auto'||slowStop||document.hidden||!(ms>0)||ms>250)return;const k=S.phase+(home&&home.mode);if(k!==slowKey){slowKey=k;slowN=-15;slowSum=slowPrev=slowRow=0;return}if(++slowN<=0)return;slowSum+=Math.min(ms,80);if(slowN<45)return;const avg=slowSum/slowN;slowN=0;slowSum=0;
  if(slowPrev){if(avg>slowPrev*.93){if(++slowFail>2){slowStop=true;setLevel(Math.max(0,fxLv-3));return saveLevel()}}else slowFail=0;slowPrev=0}
  if(avg>21){fastN=0;if(++slowRow>1&&fxLv<LEVELS.length-1){slowRow=0;slowPrev=avg;slowN=-6;slowAt[fxLv]++;setLevel(fxLv+1);saveLevel()}return}
  slowRow=0;if(avg<17.6&&fxLv>0&&slowAt[fxLv-1]<2){if(++fastN>13){fastN=0;slowN=-6;setLevel(fxLv-1);saveLevel()}}else fastN=0}
-function loop(t){autoRes(t-last);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(S.phase=='fight')sim(dt);tickClock(dt);if((saveT+=dt)>5)writeSave();if(S.phase=='wait'){waitT-=dt;if(waitT<=0)knock()}keyAim(dt);autoAim(dt);ambient();if(R&&dataReady)draw(t,dt);requestAnimationFrame(loop)}
+function loop(t){autoRes(t-last);const dt=Math.min(.05,(t-last)/1000||0);last=t;const hold=!!$('qbox');if(S.phase=='fight'&&!hold)sim(dt);if(!hold)tickClock(dt);if((saveT+=dt)>5)writeSave();if(S.phase=='wait'&&!hold){waitT-=dt;if(waitT<=0)knock()}keyAim(dt);autoAim(dt);ambient();if(R&&dataReady)draw(t,dt);requestAnimationFrame(loop)}
 /* PC 조작: 마우스 시점 고정 + 단축키. e.code를 써서 한/영 상태와 상관없이 동작한다 */
 const keys={},PC=matchMedia('(pointer:fine)').matches;
 cv.addEventListener('pointerdown',e=>{if(e.pointerType=='mouse'&&e.button==0&&S.phase=='fight'&&!document.pointerLockElement){try{const p=cv.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(_){}}});

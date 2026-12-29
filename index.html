@@ -319,11 +319,26 @@ function paintMark(x,depth,color,id){const N=x.canvas.width,I=x.createImageData(
 /* 찢긴 가장자리의 실밥 */
 function fray(x,pts,col){let q=91;const r=()=>(q=q*16807%2147483647)/2147483647;for(const[a,b,d]of pts){const l=4+r()*11,t=d+(r()-.5)*1.7;x.strokeStyle=col(r());x.lineWidth=.6+r()*.7;x.beginPath();x.moveTo(a,b);x.quadraticCurveTo(a+Math.cos(t)*l*.5+(r()-.5)*5,b+Math.sin(t)*l*.5+2,a+Math.cos(t)*l+(r()-.5)*3,b+Math.sin(t)*l+3*r());x.stroke()}}
 const edgePts=(x,depth,n)=>{const N=x.canvas.width,P=[];let q=7;const r=()=>(q=q*16807%2147483647)/2147483647;for(let t=0;t<n*400&&P.length<n;t++){const u=r()*1.6-.8,v=r()*1.6-.8,h=depth(u,v);if(h<.35||h>.65)continue;const g=.02,dx=depth(u+g,v)-depth(u-g,v),dy=depth(u,v+g)-depth(u,v-g);P.push([(u+1)/2*N,(v+1)/2*N,Math.atan2(dy,dx)])}return P};
-const MARKS={2:x=>{ /* 어딘가에 걸려 찢긴 옷: 피가 없고, 벌어진 틈으로 안감이 보인다 */
-  const slit=(u,v,X,Y,L,W,T)=>{const c=Math.cos(T),s=Math.sin(T),a=(u-X)*c+(v-Y)*s,b=-(u-X)*s+(v-Y)*c+.05*(nz(a*5+9,X*7+3)-.5),w=W*Math.max(0,1-(a/L)**2)*(.55+.9*nz(a*7+X*30,4));return sst(-.022,.012,w-Math.abs(b))},
-  D=(u,v)=>Math.max(slit(u,v,-.2,-.06,.52,.085,1.2),slit(u,v,.12,.05,.4,.06,1.32),slit(u,v,.37,-.12,.2,.035,1.1));
-  paintMark(x,D,(u,v,h,o)=>{const f=nz(u*60,v*14,2),g=nz(u*9+5,v*9);o[0]=62+46*f;o[1]=56+42*f;o[2]=48+36*f;const dirt=.3*sst(.5,.8,g)*Math.exp(-(u*u+v*v)*5);if(h<.5){o[0]*=.35;o[1]*=.34;o[2]*=.33}o[3]=Math.max(h>.5?1:h*1.3,dirt)},2);
-  fray(x,edgePts(x,D,120),r=>`rgba(${120+r*70},${116+r*66},${106+r*60},.55)`)},
+const MARKS={2:x=>{ /* 긁힌 상처: 손톱 네 줄이 비스듬히 지나가 옷이 뜯기고, 그 사이로 긁혀 딱지가 앉은 살이 보인다. 이빨 자국도 번진 핏줄도 없고 피는 천 가장자리에만 조금 배었다 */
+  /* [시작 가로, 세로, 길이, 벌어진 폭, 굽은 정도] */
+  const CL=[[-.52,-.3,.72,.034,.06],[-.27,-.6,1.24,.07,.1],[.03,-.5,1.12,.055,.07],[.3,-.44,.66,.03,.09]],AX=[Math.cos(1.17),Math.sin(1.17)],
+  at=(u,v,f)=>{let best=0;for(let i=0;i<4;i++){const[X,Y,L,W,B]=CL[i],a=((u-X)*AX[0]+(v-Y)*AX[1])/L;if(a<-.12||a>1.12)continue;const b=-(u-X)*AX[1]+(v-Y)*AX[0]+B*Math.sin(a*2.6)+.07*(nz(a*4+i*9,i*5+3)-.47)+.016*(nz(a*19+i*9,i*5+30,2)-.44);if(Math.abs(b)>.2)continue;best=Math.max(best,f(i,a,b,W))}return best},
+  /* 옷이 벌어진 곳: 위에서 확 뜯기고 아래로 갈수록 가늘어진다. 군데군데 실이 남아 이어져 있다 */
+  open=(u,v)=>at(u,v,(i,a,b,W)=>{if(a<=0||a>=1)return 0;const p=Math.pow(a,.42)*Math.pow(1-a,.8)*1.75,w=W*p*(.15+1.9*sst(.2,.75,nz(a*4.5+i*31,4+i)))+.05*(nz(u*21+i*7,v*21,3)-.44)*Math.min(1,p)-.034*sst(.6,.72,nz(a*8+i*23,31+i));return sst(-.006,.008,w-Math.abs(b+.012*(nz(a*26+i,b>0?3:40,2)-.44)))}),
+  /* 살에 난 줄: 가운데 깊은 줄과 옆의 얕은 줄 */
+  cut=(u,v)=>at(u,v,(i,a,b,W)=>{const e=sst(-.02,.12,a)*sst(1.02,.8,a),j=.006*(nz(a*30+i*11,7,2)-.45),k=.55+.6*nz(a*13+i*17,2);return e*Math.max(sst(.017*k+.004,.003,Math.abs(b+j)),.5*sst(.008,.002,Math.abs(b+j-W*.45))*sst(.45,.55,nz(a*6+i*5,9)))}),
+  D=(u,v)=>{const o=open(u,v);return o<=0?0:Math.min(1,.45*o+.5*o*cut(u,v)+.05*o*nz(u*26,v*26,2))};
+  paintMark(x,D,(u,v,h,o)=>{const f=nz(u*40,v*40,3),g=nz(u*80+3,v*80,2),k=sst(.12,.34,h),
+    /* 천에 밴 마른 피: 찢긴 줄을 따라 조금만 */
+    s=at(u,v,(i,a,b,W)=>sst(W*.9+.075*nz(a*7+i*3,5),W*.3,Math.abs(b-.008))*sst(-.05,.2,a)*sst(1.08,.7,a)*sst(.3,.62,nz(a*5+i*13,12)+.12));
+    o[0]=66+26*(f-.45);o[1]=20+14*(f-.45);o[2]=15+10*(f-.45);o[3]=.8*s*(.45+.7*g);
+    if(k<=0)return;
+    const c=cut(u,v),sore=at(u,v,(i,a,b,W)=>Math.exp(-(b*b)/.0011)),n=nz(u*9+21,v*9+4),q=.88+.24*f;let R=132,G=94,B=79;const mix=(a,b,c,t)=>{R+=(a-R)*t;G+=(b-G)*t;B+=(c-B)*t};
+    mix(116,40,33,sore*(.45+.6*n));mix(74,12,9,sst(.12,.5,c)*.95);mix(30,7,6,sst(.45,.9,c)*sst(.38,.56,nz(u*24+4,v*24+9,2))*.9);
+    const bd=sst(.6,.66,nz(u*22+40,v*16,2))*sore;mix(80,11,9,bd*.85);R*=q;G*=q;B*=q;
+    mix(24,13,11,sst(.46,.24,h)*.9);const dk=.62+.38*sst(0,.05,.05-at(u,v,(i,a,b,W)=>Math.max(0,.05-Math.abs(b+W*.5))));R*=dk;G*=dk;B*=dk;
+    o[0]=mixv(o[0],R,k);o[1]=mixv(o[1],G,k);o[2]=mixv(o[2],B,k);o[3]=Math.max(o[3],k)},2);
+  fray(x,edgePts(x,open,340),r=>`rgba(${70+r*80},${62+r*74},${56+r*66},.7)`)},
  3:x=>{ /* 물린 자리: 뜯겨 나간 옷 사이로 살이 보이고, 위아래 이빨 자국이 둥글게 찍혔다. 둘레는 멍들고 핏줄이 검게 번진다. 피는 아래로 흘러 말랐다 */
   const TE=[];for(const s of[-1,1])for(let i=0;i<8;i++){const c=Math.abs(i-3.5),a=Math.PI*((s<0?1.1:.1)+.8*i/7),eye=c==2.5,R=.94+.12*((i*7+(s>0?3:0))%5)/5;TE.push([.25*Math.cos(a)*R,.195*Math.sin(a)*R+s*.035,eye?.03:.036-.003*c,eye?.034:.019,a+Math.PI/2,eye?1:.72+.05*((i*3)%4)])}
   const ROT=[Math.cos(-.22),Math.sin(-.22)],tooth=(u,v)=>{const a=u*ROT[0]-v*ROT[1]+.022*(nz(u*16+3,v*16)-.47),b=u*ROT[1]+v*ROT[0]+.022*(nz(u*16+50,v*16+8)-.47),e=.5*(nz(u*46+7,v*46,2)-.37);let h=0;for(const[X,Y,L,W,T,D]of TE){const dx=a-X,dy=b-Y;if(dx*dx+dy*dy>.006)continue;const c=Math.cos(T),s=Math.sin(T);h=Math.max(h,D*sst(1.35,.55,Math.hypot((dx*c+dy*s)/L,(dy*c-dx*s)/W)+e))}return h},
@@ -741,7 +756,7 @@ function skinZ(k,x,y,s,r=.022){const F=bodyKit(k).F;let z=-9;for(let i=0;i<F.len
 function stick(s,bone,o){const b=s.userData.bone[bone],a=b.userData.at;b.add(o);o.position.x-=a[0];o.position.y-=a[1];o.position.z-=a[2];o.castShadow=true;return o}
 /* 캔버스 그림을 몸의 굴곡에 맞춰 덧댄다 */
 function decal(s,bone,key,paint,cx,cy,w,h,side){const k=s.userData.k,n=8,g=cached('dc'+[k,key,cx,cy,side],()=>{const g=new THREE.PlaneGeometry(w,h,n,n),P=g.attributes.position,Z=[];for(let i=0;i<P.count;i++)Z.push(skinZ(k,cx+P.getX(i)*side,cy+P.getY(i),side,.03));{const Y=[...Z];for(let i=0;i<Y.length;i++){const c=i%(n+1),r=i/(n+1)|0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const u=c+a,v=r+b;if(u>=0&&v>=0&&u<=n&&v<=n)Z[i]=side>0?Math.max(Z[i],Y[v*(n+1)+u]):Math.min(Z[i],Y[v*(n+1)+u])}}}for(let i=0;i<P.count;i++){const c=i%(n+1),r=i/(n+1)|0;let t=0,q=0;for(const[a,b]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const u=c+a,v=r+b;if(u<0||v<0||u>n||v>n)continue;t+=Z[v*(n+1)+u];q++}P.setXYZ(i,cx+P.getX(i)*side,cy+P.getY(i),t/q+side*.02)}g.computeVertexNormals();return g});
- const m=new THREE.Mesh(g,decals[key]||(decals[key]=(()=>{const c=document.createElement('canvas');c.width=c.height=/^mark/.test(key)?MARK_N:128;paint(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.anisotropy=4;if(key=='mark3')t.encoding=THREE.sRGBEncoding;const q=/^mark/.test(key)?{bumpMap:new THREE.CanvasTexture(markBump(+key.slice(4))),bumpScale:.004,roughness:key=='mark3'?.72:.9,color:key=='mark3'?new THREE.Color(1.2,1.22,1.2):0xffffff}:{};return lamb({map:t,...q,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6})})()));m.receiveShadow=true;stick(s,bone,m);m.castShadow=false;return m}
+ const m=new THREE.Mesh(g,decals[key]||(decals[key]=(()=>{const c=document.createElement('canvas');c.width=c.height=/^mark/.test(key)?MARK_N:128;paint(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.anisotropy=4;if(key=='mark3')t.encoding=THREE.sRGBEncoding;const q=/^mark/.test(key)?{bumpMap:new THREE.CanvasTexture(markBump(+key.slice(4))),bumpScale:.004,roughness:key=='mark3'?.72:.8,color:key=='mark3'?new THREE.Color(1.2,1.22,1.2):new THREE.Color(.72,.7,.68)}:{};return lamb({map:t,...q,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6})})()));m.receiveShadow=true;stick(s,bone,m);m.castShadow=false;return m}
 const decals={};
 const driver=(g,x,y,z)=>{const o=new THREE.Object3D();o.position.set(x,y,z);g.add(o);return o};
 /* ---------- 몸놀림 ----------
